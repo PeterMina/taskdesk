@@ -1,0 +1,8 @@
+/* bidi: loaded after styles.css (main.tsx imports every file in web/css). */
+/* Right-to-left text (web/bidi.ts): every line reads in the direction of its own first letter, so a message with an
+   Arabic line and then an English one reads right in both; the block's dir gives its side. */
+.md :is(p, h1, h2, h3, h4, h5, h6, li, th, td) { unicode-bidi: plaintext; }
+/* A list item or a table cell stays on the side of its list or table, next to its bullet, in its column, whatever the
+   language of its own line ("start" would follow each line here, so the side comes from the list's or table's dir). */
+.md :is(ul, ol)[dir=ltr] > li, .md table[dir=ltr] :is(th, td), .md table.card-facts[dir=ltr] :is(th, td) { text-align: left; }
+.md :is(ul, ol)[dir=rtl] > li, .md table[dir=rtl] :is(th, td), .md table.card-facts[dir=rtl] :is(th, td) { text-align: right; }

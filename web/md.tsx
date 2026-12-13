@@ -11,6 +11,7 @@ import { SHARE_HREF } from './netlinks.ts';
 import { OPEN_FILE_EVENT, type OpenFileDetail } from './filetree.ts';
 import { chatPathOf } from './chatpath.ts';
 import { splitStreamed } from './streamsplit.ts';
+import { markDirection } from './bidi.ts';
 
 marked.setOptions({ gfm: true, breaks: true });
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
@@ -261,6 +262,8 @@ function mdHtml(text: string, runs: boolean, card: boolean | undefined): string 
     if (path) code.classList.add('code-path');
     code.setAttribute('data-tip', path ? tr('Open in the local browser or copy') : tr('Click to copy'));
   }
+  // Arabic, Hebrew or Persian reads right to left: each block takes the direction of its first letter (bidi.ts).
+  markDirection(frag);
   const box = document.createElement('div');
   box.appendChild(frag);
   return box.innerHTML;

@@ -1,7 +1,7 @@
 /* card-parts: loaded after styles.css (main.tsx imports every file in web/css).
    Card parts (web/cardparts.ts): hairline borders, soft corners, faint tints, quiet ghost icon buttons, ink text. */
 .md .card-link-line { list-style: none; }
-.md li.card-link-line { margin-left: -2px; }
+.md li.card-link-line { margin-inline-start: -2px; }
 .md a.card-link { display: flex; align-items: center; gap: 12px; min-height: 52px; margin: 6px 0; padding: 8px; border: 0.5px solid var(--line-soft); border-radius: var(--radius-lg); background: var(--surface); color: var(--ink); text-decoration: none; transition: background 0.12s, border-color 0.12s; }
 .md a.card-link:hover { background: var(--surface-hover); }
 .md .card-link-icon { flex: none; display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: var(--radius-sm); border: 0.5px solid var(--line-soft); background: var(--surface-hover); font-size: var(--fs-sm); font-weight: 600; color: var(--ink-muted); }
@@ -11,30 +11,30 @@
 .md .card-link-open { flex: none; pointer-events: none; height: 28px; padding: 0 10px; border-radius: var(--radius-xs); border: 0.5px solid var(--line-soft); background: var(--surface); box-shadow: none; color: var(--ink); font-size: var(--fs-xs); font-weight: 500; }
 .md a.card-link:hover .card-link-open { background: var(--surface-strong); }
 /* Steps: a plain numbered list, the numbers quiet, a control under its step. */
-.md ol.card-steps { list-style: none; counter-reset: card-step; padding-left: 0; margin: 8px 0; }
-.md ol.card-steps > li { counter-increment: card-step; position: relative; padding: 0 0 10px 24px; margin: 0; color: var(--ink); }
+.md ol.card-steps { list-style: none; counter-reset: card-step; padding-inline-start: 0; margin: 8px 0; }
+.md ol.card-steps > li { counter-increment: card-step; position: relative; padding-block: 0 10px; padding-inline: 24px 0; margin: 0; color: var(--ink); }
 .md ol.card-steps > li:last-child { padding-bottom: 0; }
-.md ol.card-steps > li::before { content: counter(card-step) "."; position: absolute; left: 0; top: 0; min-width: 16px; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+.md ol.card-steps > li::before { content: counter(card-step) "."; position: absolute; inset-inline-start: 0; top: 0; min-width: 16px; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
 .md ol.card-steps > li > p { margin: 0 0 4px; }
 .md ol.card-steps > li .copy-line, .md ol.card-steps > li a.card-link { margin-top: 6px; }
 /* Callouts: neutral, the colored mark only; the text stays ink. */
-.md blockquote.card-callout { position: relative; margin: 8px 0; padding: 10px 12px 10px 38px; border: 0.5px solid var(--line-soft); border-radius: var(--radius-lg); background: var(--surface); color: var(--ink); }
-.md blockquote.card-callout::before { content: "i"; position: absolute; left: 13px; top: 12px; width: 15px; height: 15px; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--info); color: var(--info); font: 700 9px/1 var(--font-sans); } /* design-lint: allow 9px glyph inside 15px callout circle */
+.md blockquote.card-callout { position: relative; margin: 8px 0; padding-block: 10px; padding-inline: 38px 12px; border: 0.5px solid var(--line-soft); border-radius: var(--radius-lg); background: var(--surface); color: var(--ink); }
+.md blockquote.card-callout::before { content: "i"; position: absolute; inset-inline-start: 13px; top: 12px; width: 15px; height: 15px; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--info); color: var(--info); font: 700 9px/1 var(--font-sans); } /* design-lint: allow 9px glyph inside 15px callout circle */
 .md blockquote.card-callout-warning::before, .md blockquote.card-callout-important::before { content: "!"; border-color: var(--warn); color: var(--warn); }
 .md blockquote.card-callout-caution { border-color: color-mix(in srgb, var(--danger) 35%, var(--line-soft)); background: color-mix(in srgb, var(--danger) 5%, var(--surface)); }
 .md blockquote.card-callout-caution::before { content: "!"; border-color: var(--danger); color: var(--danger); }
 .md blockquote.card-callout-tip::before { content: "✓"; border-color: var(--add); color: var(--add); }
 .md blockquote.card-callout > p { margin: 0; }
 /* A text to copy whole (a message to send): like a code block, in the text's own font, Copy as a ghost icon. */
-.md blockquote.card-quote { position: relative; margin: 8px 0; padding: 10px 42px 10px 14px; border: 0.5px solid var(--line-soft); border-radius: var(--radius-lg); background: var(--surface-hover); color: var(--ink); }
+.md blockquote.card-quote { position: relative; margin: 8px 0; padding-block: 10px; padding-inline: 14px 42px; border: 0.5px solid var(--line-soft); border-radius: var(--radius-lg); background: var(--surface-hover); color: var(--ink); }
 .md blockquote.card-quote > p { margin: 0 0 6px; }
 .md blockquote.card-quote > p:last-child { margin-bottom: 0; }
-.md blockquote.card-quote > .code-copy { top: 6px; right: 6px; border: 0; box-shadow: none; background: transparent; }
+.md blockquote.card-quote > .code-copy { top: 6px; inset-inline: auto 6px; border: 0; box-shadow: none; background: transparent; }
 .md blockquote.card-quote > .code-copy:hover { background: var(--surface-strong); }
 /* Facts: hairline rows in a rounded box that scrolls sideways when wider than the card. */
 .md .card-facts-wrap { max-width: 100%; overflow-x: auto; margin: 8px 0; border: 0.5px solid var(--line-soft); border-radius: var(--radius-lg); }
 .md table.card-facts { display: table; width: 100%; max-width: none; margin: 0; font-size: var(--fs-sm); border-collapse: separate; border-spacing: 0; border: 0; border-radius: 0; overflow: visible; }
-.md table.card-facts th, .md table.card-facts td { border: 0; padding: 7px 12px; text-align: left; vertical-align: top; color: var(--ink); }
+.md table.card-facts th, .md table.card-facts td { border: 0; padding: 7px 12px; text-align: start; vertical-align: top; color: var(--ink); }
 .md table.card-facts tr:not(:first-child) > td, .md table.card-facts tbody tr:first-child > td { border-top: 0.5px solid var(--line-soft); }
 .md table.card-facts th { background: var(--surface-hover); color: var(--ink-muted); font-weight: 500; }
 .md table.card-facts td:first-child { color: var(--ink-muted); }

@@ -1,0 +1,20 @@
+{
+  "directions": [
+    { "name": "Arabic", "text": "مرحبا بك", "dir": "rtl" },
+    { "name": "English", "text": "Hello there", "dir": "ltr" },
+    { "name": "Hebrew", "text": "שלום עולם", "dir": "rtl" },
+    { "name": "Persian", "text": "سلام دنیا", "dir": "rtl" },
+    { "name": "Urdu", "text": "یہ اردو ہے", "dir": "rtl" },
+    { "name": "Russian", "text": "Привет", "dir": "ltr" },
+    { "name": "Chinese", "text": "你好", "dir": "ltr" },
+    { "name": "digits before Arabic do not count", "text": "2026: مرحبا", "dir": "rtl" },
+    { "name": "Arabic-Indic digits do not count", "text": "١٢٣ مرحبا", "dir": "rtl" },
+    { "name": "quotes and emoji do not count", "text": "👍 «تمام»", "dir": "rtl" },
+    { "name": "English first, then Arabic", "text": "The fix is small: سطر واحد", "dir": "ltr" },
+    { "name": "Arabic first, then English", "text": "مرحبا, Hello", "dir": "rtl" },
+    { "name": "a right-to-left mark", "text": "‏123 abc", "dir": "rtl" },
+    { "name": "a left-to-right mark", "text": "‎مرحبا", "dir": "ltr" },
+    { "name": "only digits and signs", "text": "123 — 4.5 ✓", "dir": null },
+    { "name": "empty", "text": "", "dir": null }
+  ]
+}
