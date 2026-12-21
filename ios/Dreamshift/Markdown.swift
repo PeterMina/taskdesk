@@ -266,7 +266,8 @@ extension Markdown {
     static func direction(of b: Block) -> TextDir? {
         switch b {
         case let .heading(t, _), let .paragraph(t): return TextDir.ofMarkdown(t)
-        case let .list(items): return items.lazy.compactMap { TextDir.ofMarkdown($0.text) }.first
+        // "- " in front: a task box a numbered item keeps in its text ("1. [x] …") does not count (TextDir).
+        case let .list(items): return items.lazy.compactMap { TextDir.ofMarkdown("- " + $0.text) }.first
         case let .table(head, rows): return (head + rows.joined()).lazy.compactMap { TextDir.ofMarkdown($0) }.first
         case let .quote(inner): return inner.lazy.compactMap { direction(of: $0) }.first
         case .rule, .code: return nil

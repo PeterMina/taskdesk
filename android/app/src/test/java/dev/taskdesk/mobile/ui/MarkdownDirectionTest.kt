@@ -73,6 +73,8 @@ class MarkdownDirectionTest {
         assertEquals("• انقل \u2066save()\u2069 إلى الداخل.\n\u200F• \u2066Run pnpm test first.\u2069", ar)
         val en = Md.inline("- Open `web/App.tsx`.\n- انقل `save()` إلى الداخل.", Color.Blue).text
         assertEquals("• Open web/App.tsx.\n\u200E• \u2067انقل \u2066save()\u2069 إلى الداخل.\u2069", en)
+        // A task box is not a letter: a ticked Arabic item stays in its Arabic list, with no mark.
+        assertEquals("• افتح الملف.\n• [x] شغّل الاختبار.", Md.inline("- افتح الملف.\n- [x] شغّل الاختبار.", Color.Blue).text)
         // English alone is drawn as before: no marks.
         assertEquals("• Move save()?", Md.inline("- Move `save()`?", Color.Blue).text)
     }

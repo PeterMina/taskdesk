@@ -119,7 +119,8 @@ object Md {
             if (i > 0) append('\n')
             var line = raw
             val item = ITEM.find(raw)
-            val own = TextDir.ofMarkdown(if (item != null) raw.substring(item.value.length) else raw)
+            // The whole line: a bullet or number has no letter, and a task box ("- [x] ") does not count (TextDir).
+            val own = TextDir.ofMarkdown(raw)
             val list = listDir
             if (item == null) listDir = null
             else if (list == null) listDir = own
@@ -206,7 +207,7 @@ fun Markdown(text: String, modifier: Modifier = Modifier, muted: Boolean = false
                                     else -> Text(Md.inline(rest, p.info), style = style, color = color)
                                 }
                             }
-                            InDirection(rest) { if (step != null) CardStep(step.groupValues[1], body) else body() }
+                            InDirection(line) { if (step != null) CardStep(step.groupValues[1], body) else body() }
                             continue
                         }
                     }
