@@ -6,3 +6,6 @@
    language of its own line ("start" would follow each line here, so the side comes from the list's or table's dir). */
 .md :is(ul, ol)[dir=ltr] > li, .md table[dir=ltr] :is(th, td), .md table.card-facts[dir=ltr] :is(th, td) { text-align: left; }
 .md :is(ul, ol)[dir=rtl] > li, .md table[dir=rtl] :is(th, td), .md table.card-facts[dir=rtl] :is(th, td) { text-align: right; }
+/* Chat titles (dir from the first letter, TaskRow.tsx and Chat.tsx) read in their own direction but stay on the side of the list and the
+   header; a title too long for its line starts on its own side, so an Arabic one keeps its first words and is cut on the left. */
+.srow-title, .title-btn-name { text-align: match-parent; }

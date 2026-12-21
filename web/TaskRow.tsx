@@ -13,6 +13,7 @@ import { serverText, t as tr, uiLocale, useT, whenAt } from "./i18n.ts";
 import { Badge as InboxBadge } from "./InboxPage.tsx";
 import { splitIssueKey } from "./issuekey.ts";
 import { ariaKeys } from "./keys.ts";
+import { textDirection } from "./bidi.ts";
 import { duration } from "./md.tsx";
 import { nextRunText } from "./Panel.tsx";
 import { isPinned, PINNED_HEAD, REST_HEAD } from "./pins.ts";
@@ -265,7 +266,7 @@ export const TaskRow = memo(function TaskRow(p: TaskRowProps) {
           </span>
         ) : offered ? <span className="srow-offer-mark" aria-hidden="true"><I.handover /></span> : <StatusMark className="row-mark" state={mark} label={markText} title={markText} />}
         <span className="srow-text">
-          <span className="srow-title fade-text">
+          <span className="srow-title fade-text" dir={textDirection(title) === "rtl" ? "rtl" : undefined}>
             {prio && (
               <span className="srow-prio" title={prioLeft ? tr("Priority, {time} left · ⇧X to change", { time: prioLeft }) : tr("Priority · ⇧X to change")} aria-label={tr("Priority")}>
                 <I.zap />

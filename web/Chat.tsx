@@ -3,6 +3,7 @@ import { Camera } from "./Camera.tsx";
 import { expression } from "./botface.ts";
 import { ariaKeys } from "./keys.ts";
 import { botTitleText } from "./botface.ts";
+import { textDirection } from "./bidi.ts";
 import { ChatGraph, useChatGraph } from "./BotGoal.tsx";
 import { botAlertOf, BotFace, followBotPointer, stopBotPointer } from "./BotFace.tsx";
 import { deferSend, keptKey, RefChips, useAttachments } from "./Attach.tsx";
@@ -3292,7 +3293,11 @@ export const Chat = memo(function Chat(props: {
               {task.channel === "whatsapp" && <span className="title-face"><BotFace size={28} state={expression(task)} alert={botAlertOf(task)} face={task.bot?.face || "g:smile"} /></span>}
               {task.channel === "inbox" && task.title === "Inbox manager" && <span className="title-face"><BotFace size={28} state={expression(task)} alert={botAlertOf(task)} face={task.bot?.face || "g:smile"} /></span>}
               {!task.channel && task.bot && <span className="title-face title-bot"><BotFace size={28} state={expression(task)} alert={botAlertOf(task)} face={task.bot.face} /></span>}
-              <span className="title-btn-name fade-text">{task.channel === "whatsapp" ? tr("Personal Assistant") : task.channel === "inbox" && task.title === "Inbox manager" ? tr("Inbox manager") : botTitleText(serverText(task.title), task.bot)}</span>
+              {(() => {
+                // An Arabic, Hebrew or Persian title reads right to left (the first letter decides, bidi.ts).
+                const name = task.channel === "whatsapp" ? tr("Personal Assistant") : task.channel === "inbox" && task.title === "Inbox manager" ? tr("Inbox manager") : botTitleText(serverText(task.title), task.bot);
+                return <span className="title-btn-name fade-text" dir={textDirection(name) === "rtl" ? "rtl" : undefined}>{name}</span>;
+              })()}
             </Button>
           )}
           {(() => {

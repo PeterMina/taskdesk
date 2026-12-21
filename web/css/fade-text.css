@@ -16,6 +16,15 @@
     mask-image: linear-gradient(to right, #000 calc(100% - 1.5em), transparent); /* design-lint: allow a mask, not a color */
   }
 }
+/* Right-to-left text (an Arabic chat title, dir="rtl") is cut on the left, so it fades there. [dir=rtl], not :dir(rtl): the
+   build turns :dir() into a list of languages, which a title in an English page never matches. */
+.fade-text[dir=rtl] { animation-name: fade-text-edge-rtl; }
+@keyframes fade-text-edge-rtl {
+  from, to {
+    -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 1.5em), transparent); /* design-lint: allow a mask, not a color */
+    mask-image: linear-gradient(to left, #000 calc(100% - 1.5em), transparent); /* design-lint: allow a mask, not a color */
+  }
+}
 .title-btn-name { display: inline-block; max-width: 100%; vertical-align: bottom; }
 .title-btn:has(.title-face) .title-btn-name { max-width: calc(100% - 40px); }
 .title-btn.open .title-btn-name { white-space: normal; animation: none; }
