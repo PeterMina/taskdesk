@@ -99,3 +99,24 @@ test('markDirection: a dir the text set itself stays, and its words do not count
   mark(own, around, h('p', [ownCode]));
   assert.deepEqual([own, around, ownCode].map((e) => e.dir()), ['ltr', 'rtl', 'rtl']);
 });
+
+// marked's HTML as stand-in elements: tags and text, enough for the cases (the phones read the same Markdown as source).
+const VOID = new Set(['br', 'img', 'input', 'hr']);
+const ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" };
+const fromHtml = (html: string): El[] => {
+  const stack: { tag: string; kids: (El | string)[] }[] = [{ tag: 'div', kids: [] }];
+  for (const m of html.matchAll(/<(\/?)([a-z][a-z0-9]*)[^>]*>|([^<]+)/g)) {
+    const top = stack[stack.length - 1];
+    if (m[3] !== undefined) top.kids.push(m[3].replace(/&(amp|lt|gt|quot|#39);/g, (e) => ENTITIES[e]));
+    else if (m[1]) { stack.pop(); stack[stack.length - 1].kids.push(h(top.tag, top.kids)); }
+    else if (VOID.has(m[2])) top.kids.push(h(m[2]));
+    else stack.push({ tag: m[2], kids: [] });
+  }
+  return stack[0].kids.filter((k): k is El => typeof k !== 'string');
+};
+
+for (const c of cases.markdown) test(`markDirection on Markdown: ${c.name}`, () => {
+  const blocks = fromHtml(marked.parse(c.md, { async: false, gfm: true, breaks: true }) as string);
+  mark(...blocks);
+  assert.equal(blocks[0].dir() ?? null, c.dir);
+});

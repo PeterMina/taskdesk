@@ -2,17 +2,21 @@ package dev.taskdesk.mobile.ui
 
 import androidx.compose.material3.Icon
 import dev.taskdesk.mobile.CardParts
+import dev.taskdesk.mobile.TextDir
 import dev.taskdesk.mobile.gen.HeadingScale
 import dev.taskdesk.mobile.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -42,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -99,11 +105,25 @@ object Md {
 
     private val INLINE = Regex("""\*\*(.+?)\*\*|`([^`]+)`|\[([^\]]+)]\(((?:https?://|/(?!/))[^)\s]+)\)|(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?!\w)""")
 
-    /** Inline marks: **bold**, *italic*, `code`, [links](https://…) and [server files](/path); headings bold, "- " items as "• ". */
+    /**
+     * Inline marks: **bold**, *italic*, `code`, [links](https://…) and [server files](/path); headings bold, "- " items as "• ".
+     * Each line reads in the direction of its first letter (TextDir). A list item follows its list (the direction of its
+     * first item): an English item in an Arabic list gets a right-to-left mark, so its bullet stays on the right with the
+     * others. In a right-to-left line, code is isolated left to right, so `save()` keeps its brackets.
+     */
     fun inline(text: String, linkColor: androidx.compose.ui.graphics.Color): AnnotatedString = buildAnnotatedString {
-        text.split('\n').forEachIndexed { i, raw ->
+        var listDir: TextDir.Dir? = null
+        for ((i, raw) in text.split('\n').withIndex()) {
             if (i > 0) append('\n')
             var line = raw
+            val item = ITEM.find(raw)
+            val own = TextDir.ofMarkdown(if (item != null) raw.substring(item.value.length) else raw)
+            val list = listDir
+            if (item == null) listDir = null
+            else if (list == null) listDir = own
+            else if (own != null && own != list) append(TextDir.mark(list))
+            val rtl = (if (item != null) listDir else own) == TextDir.Dir.RTL
+            val ltrCode = { c: String -> if (rtl) "\u2066$c\u2069" else c }
             val heading = Regex("^(#{1,6})\\s+").find(line)
             if (heading != null) line = line.substring(heading.value.length)
             Regex("^(\\s*)[-*]\\s+").find(line)?.let { line = it.groupValues[1] + "• " + line.substring(it.value.length) }
@@ -117,8 +137,8 @@ object Md {
                     // A file path ("~/work/report.pdf", "web/App.tsx:120"; ChatPath): a tap opens it in the local browser
                     // (the chat's link handler, ChatScreen `openLink`).
                     c.isNotEmpty() && dev.taskdesk.mobile.ChatPath.of(c) != null ->
-                        withLink(LinkAnnotation.Url(dev.taskdesk.mobile.ChatPath.link(c), TextLinkStyles(SpanStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, textDecoration = TextDecoration.Underline)))) { append(c) }
-                    c.isNotEmpty() -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp)) { append(c) }
+                        withLink(LinkAnnotation.Url(dev.taskdesk.mobile.ChatPath.link(c), TextLinkStyles(SpanStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, textDecoration = TextDecoration.Underline)))) { append(ltrCode(c)) }
+                    c.isNotEmpty() -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp)) { append(ltrCode(c)) }
                     url.isNotEmpty() -> withLink(LinkAnnotation.Url(url, TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline)))) { append(label) }
                     else -> withStyle(SpanStyle(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)) { append(it2) }
                 }
@@ -149,7 +169,10 @@ fun Markdown(text: String, modifier: Modifier = Modifier, muted: Boolean = false
                 val color = if (muted) p.inkMuted else p.ink
                 val run = StringBuilder()
                 @Composable fun flushRun() {
-                    if (run.isNotEmpty()) Text(Md.inline(run.toString().trimEnd('\n'), p.info), style = style, color = color)
+                    if (run.isNotEmpty()) {
+                        val t = run.toString().trimEnd('\n')
+                        InDirection(t) { Text(Md.inline(t, p.info), style = style, color = color) }
+                    }
                     run.clear()
                 }
                 val lines = b.text.split('\n')
@@ -160,7 +183,8 @@ fun Markdown(text: String, modifier: Modifier = Modifier, muted: Boolean = false
                         val quote = mutableListOf(line)
                         while (i < lines.size && lines[i].trimStart().startsWith(">")) quote += lines[i++]
                         flushRun()
-                        CardQuote(quote.joinToString("\n") { it.trimStart().removePrefix(">").removePrefix(" ") }, style)
+                        val q = quote.joinToString("\n") { it.trimStart().removePrefix(">").removePrefix(" ") }
+                        InDirection(q) { CardQuote(q, style) }
                         continue
                     }
                     if (card) {
@@ -176,7 +200,7 @@ fun Markdown(text: String, modifier: Modifier = Modifier, muted: Boolean = false
                                     else -> Text(Md.inline(rest, p.info), style = style, color = color)
                                 }
                             }
-                            if (step != null) CardStep(step.groupValues[1], body) else body()
+                            InDirection(rest) { if (step != null) CardStep(step.groupValues[1], body) else body() }
                             continue
                         }
                     }
@@ -193,6 +217,23 @@ fun Markdown(text: String, modifier: Modifier = Modifier, muted: Boolean = false
             is MdBlock.Code -> CodeBlock(b.code)
         }
     }
+}
+
+/**
+ * [content] laid out in the direction of [text]'s first letter (TextDir, web/bidi.ts): an Arabic, Hebrew or Persian
+ * paragraph, step or quote sits on the right, its number, bar and buttons on that side. Text in the direction around it,
+ * or with no letter, is drawn as before.
+ */
+@Composable
+private fun ColumnScope.InDirection(text: String, content: @Composable () -> Unit) {
+    val around = LocalLayoutDirection.current
+    val dir = when (TextDir.ofMarkdown(text)) {
+        TextDir.Dir.RTL -> LayoutDirection.Rtl
+        TextDir.Dir.LTR -> LayoutDirection.Ltr
+        null -> around
+    }
+    if (dir == around) content()
+    else Box(Modifier.align(Alignment.End)) { CompositionLocalProvider(LocalLayoutDirection provides dir, content = content) }
 }
 
 /** A code block with a Copy code button (like the web and iPhone); tapping the button copies the whole block. */
@@ -235,7 +276,8 @@ private fun CopyLineRow(line: CopyLine) {
     var copied by remember { mutableStateOf(false) }
     LaunchedEffect(copied) { if (copied) { delay(1200); copied = false } }
     val copy = { clip.setText(AnnotatedString(line.code)); copied = true }
-    Row(
+    // Code reads left to right, also in an Arabic step: the code on the left, Copy on the right (as on the iPhone).
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { Row(
         Modifier.fillMaxWidth().heightIn(min = 38.dp)
             .background(p.bubble, RoundedCornerShape(10.dp))
             .border(0.5.dp, p.line, RoundedCornerShape(10.dp))
@@ -250,7 +292,7 @@ private fun CopyLineRow(line: CopyLine) {
         TextButton(onClick = copy, contentPadding = PaddingValues(horizontal = 8.dp)) {
             Text(if (copied) tr("Copied") else tr("Copy"), fontSize = 12.sp, color = if (copied) p.live else p.inkFaint)
         }
-    }
+    } }
 }
 
 private val STEP = Regex("^(\\d{1,3})[.)]\\s+")

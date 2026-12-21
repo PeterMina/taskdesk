@@ -1,4 +1,5 @@
 {
+  "about": "Text direction (web/bidi.ts, android TextDir.kt, iPhone TextDir.swift): a text reads in the direction of its first letter. directions: plain text. markdown: one block of Markdown source; the web renders it (marked) and marks it (markDirection), the phones read the source, where code, a link's address and a task box do not count.",
   "directions": [
     { "name": "Arabic", "text": "مرحبا بك", "dir": "rtl" },
     { "name": "English", "text": "Hello there", "dir": "ltr" },
@@ -14,7 +15,26 @@
     { "name": "Arabic first, then English", "text": "مرحبا, Hello", "dir": "rtl" },
     { "name": "a right-to-left mark", "text": "‏123 abc", "dir": "rtl" },
     { "name": "a left-to-right mark", "text": "‎مرحبا", "dir": "ltr" },
+    { "name": "Syriac", "text": "ܫܠܡܐ", "dir": "rtl" },
+    { "name": "Thaana (Dhivehi)", "text": "ދިވެހި", "dir": "rtl" },
+    { "name": "Adlam, outside the first plane", "text": "𞤀𞤣𞤤𞤢𞤥", "dir": "rtl" },
+    { "name": "an emoji before English", "text": "🎉 Done", "dir": "ltr" },
     { "name": "only digits and signs", "text": "123 — 4.5 ✓", "dir": null },
     { "name": "empty", "text": "", "dir": null }
+  ],
+  "markdown": [
+    { "name": "a paragraph", "md": "وجدت السبب.", "dir": "rtl" },
+    { "name": "code first does not count", "md": "`web/App.tsx` هو الملف الذي يحتاج إلى التعديل:", "dir": "rtl" },
+    { "name": "English with code", "md": "The `save()` call runs too early.", "dir": "ltr" },
+    { "name": "Arabic inside code does not count", "md": "`مرحبا` is Arabic for hello", "dir": "ltr" },
+    { "name": "only code", "md": "`npm test`", "dir": null },
+    { "name": "a heading", "md": "## الخطوات", "dir": "rtl" },
+    { "name": "bold first", "md": "**تنبيه:** لا تحذف الملف.", "dir": "rtl" },
+    { "name": "a list takes its first item's direction", "md": "- انقل الاستدعاء.\n- Second item in English", "dir": "rtl" },
+    { "name": "a numbered list in English", "md": "1. Open the file\n2. افتح الملف", "dir": "ltr" },
+    { "name": "a task box does not count", "md": "- [x] تم الإصلاح", "dir": "rtl" },
+    { "name": "a quote", "md": "> ملاحظة: لم أغيّر أي ملف بعد.", "dir": "rtl" },
+    { "name": "a link's address does not count", "md": "[1](https://example.com/a) مرحبا", "dir": "rtl" },
+    { "name": "a table takes its first cell's direction", "md": "| الملف | Change |\n| --- | --- |\n| web/App.tsx | نقل سطر |", "dir": "rtl" }
   ]
 }

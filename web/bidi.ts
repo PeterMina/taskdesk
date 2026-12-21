@@ -17,8 +17,10 @@ export const FOLLOW = ['li', 'th', 'td'];
 /** Code, as a block or inside a sentence: always left to right. */
 export const CODE = ['pre', 'code'];
 
-// Letters of the scripts written right to left, and the right-to-left marks (RLM, ALM).
-const RTL = /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Adlam}\p{Script=Samaritan}\p{Script=Mandaic}\p{Script=Hanifi_Rohingya}‏؜]/u;
+// Letters of the scripts written right to left: Unicode's right-to-left blocks (Hebrew to Arabic Extended-A, their
+// presentation forms, and the right-to-left areas of the supplementary planes, Adlam and Hanifi Rohingya among them),
+// and the right-to-left marks (RLM, ALM). The same ranges as the phones (TextDir.kt, TextDir.swift).
+const RTL = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF\u{10800}-\u{10FFF}\u{1E800}-\u{1EFFF}\u200F\u061C]/u;
 // A letter of any script, or a direction mark. Digits, spaces, punctuation and emoji have no direction of their own.
 const STRONG = /[\p{L}‎‏؜]/u;
 

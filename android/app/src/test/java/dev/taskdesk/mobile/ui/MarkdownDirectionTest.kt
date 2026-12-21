@@ -1,0 +1,78 @@
+package dev.taskdesk.mobile.ui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** Right-to-left text in the chat's Markdown (TextDir, .claude/rules/text-direction.md), as on the web and the iPhone. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class MarkdownDirectionTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private fun show(md: String, card: Boolean = false) = compose.setContent {
+        DreamshiftTheme { Box(Modifier.width(360.dp).testTag("box")) { Markdown(md, Modifier.fillMaxWidth(), card = card) } }
+    }
+
+    private fun bounds(text: String) = compose.onNodeWithText(text, substring = true, useUnmergedTree = true).getUnclippedBoundsInRoot()
+
+    private fun box() = compose.onNodeWithTag("box").getUnclippedBoundsInRoot()
+
+    @Test
+    fun `an Arabic paragraph sits on the right, an English one stays on the left`() {
+        show("وجدت السبب.\n\nThe fix is small.")
+        assertEquals(box().right.value, bounds("وجدت السبب").right.value, 0.5f)
+        assertEquals(box().left.value, bounds("The fix is small").left.value, 0.5f)
+    }
+
+    @Test
+    fun `code at the start of a paragraph does not count`() {
+        show("`web/App.tsx` هو الملف")
+        assertEquals(box().right.value, bounds("هو الملف").right.value, 0.5f)
+    }
+
+    @Test
+    fun `an Arabic step has its number on the right`() {
+        show("1. افتح الملف\n2. شغّل الاختبار", card = true)
+        assertTrue(bounds("1.").left >= bounds("افتح الملف").right)
+    }
+
+    @Test
+    fun `an English step keeps its number on the left`() {
+        show("1. Open the file\n2. Run the test", card = true)
+        assertTrue(bounds("1.").right <= bounds("Open the file").left)
+    }
+
+    @Test
+    fun `a copy line in an Arabic step keeps the code on the left and Copy on the right`() {
+        show("1. `npm test` (شغّل الاختبار)", card = true)
+        assertTrue(bounds("1.").left >= bounds("npm test").right)
+        assertTrue(bounds("npm test").right <= bounds("Copy").left)
+    }
+
+    @Test
+    fun `an item keeps its list's side, and code in a right-to-left line reads left to right`() {
+        val ar = Md.inline("- انقل `save()` إلى الداخل\n- Second item", Color.Blue).text
+        assertEquals("• انقل \u2066save()\u2069 إلى الداخل\n\u200F• Second item", ar)
+        val en = Md.inline("- Open `web/App.tsx`\n- افتح الملف", Color.Blue).text
+        assertEquals("• Open web/App.tsx\n\u200E• افتح الملف", en)
+        // English alone is drawn as before: no marks.
+        assertEquals("• Move save()?", Md.inline("- Move `save()`?", Color.Blue).text)
+    }
+}
