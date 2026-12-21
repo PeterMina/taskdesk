@@ -22,6 +22,7 @@ import './codexfresh.ts';
 import './agyfresh.ts';
 import { refreshService } from './auth/refresh.ts';
 import { toWire } from './publictask.ts';
+import { streamTexts } from './streamtext.ts';
 import { toItem, type ItemEvent } from '../shared/items/chatitem.ts';
 import { handleMacUpgrade, macStatusOf } from './macchannel.ts';
 import { MAC_PLACE } from './macplace.ts';
@@ -608,16 +609,20 @@ function liveTask(msg: unknown): unknown {
   sentCommands.set(m.task.id, now);
   return now ? msg : { ...m, task: { ...m.task, commands: [] } };
 }
-onChange((msg) => {
-  // The WhatsApp chat's and an Inbox conversation's task and events reach only its owner's app.
+/** Does this window get the live message? authz.ts `visibleTo`, and the WhatsApp chat's and an Inbox conversation's
+ *  task and events reach only its owner's app. Also for the text of the moment a window gets when it connects. */
+function liveVisible(ctx: Ctx, msg: unknown): boolean {
   const m = msg as { taskId?: string; task?: { id?: string }; id?: string };
   const hidden = getTask(m.taskId ?? m.task?.id ?? m.id ?? '');
   const privateTo = ownerOnlyTask(hidden) ? (hidden?.owner ?? null) : undefined;
+  return visibleTo(ctx, msg, ownerOf) && (privateTo === undefined || privateTo === null || ctx.person === null || ctx.person === privateTo);
+}
+onChange((msg) => {
   if (!clients.size) return;
   const live = liveTask(msg);
   if (live === null) return;
   const data = toWire(live);
-  for (const [c, ctx] of clients) if (visibleTo(ctx, msg, ownerOf) && (privateTo === undefined || privateTo === null || ctx.person === null || ctx.person === privateTo)) sendLive(c, data);
+  for (const [c, ctx] of clients) if (liveVisible(ctx, msg)) sendLive(c, data);
 });
 
 /** Windows that take their live messages in batches (`/ws?batch=1`, web/App.tsx): while agents work the service sends
@@ -737,8 +742,29 @@ function upgradeAs(ctx: Ctx, req: http.IncomingMessage, socket: import('node:str
       if (ctx.person && ctx.actor.kind === 'person') dropInvited(ctx.person);
       noteWindow(ws, ctx.person, req.headers['user-agent']);
       if (url.searchParams.get('batch') === '1') batches.set(ws, []);
+      // First, in this same tick: the text each chat's agent writes right now (streamtext.ts), so every later piece
+      // follows it. Also when there is none: the window drops text left from an answer that ended while it was away.
+      const texts = Object.fromEntries([...streamTexts()].filter(([taskId]) => liveVisible(ctx, { type: 'delta', taskId })));
+      sendLive(ws, toWire({ type: 'streams', texts }));
       alive.add(ws);
       ws.on('pong', () => alive.add(ws));
+      // The window's own check that this connection still carries (web/liveprobe.ts: browsers cannot send or see
+      // pings): `{"type":"ping","id":n}` gets `{"type":"pong","id":n}` at once, outside any batch. Anything else a
+      // window sends is ignored, as before.
+      ws.on('message', (d, binary) => {
+        if (binary || (d as Buffer).length > 100) return;
+        let m: { type?: unknown; id?: unknown };
+        try {
+          m = JSON.parse(String(d));
+        } catch {
+          return;
+        }
+        if (m?.type !== 'ping') return;
+        alive.add(ws);
+        try {
+          ws.send(JSON.stringify({ type: 'pong', id: typeof m.id === 'number' ? m.id : 0 }));
+        } catch {}
+      });
       ws.on('close', () => {
         clients.delete(ws);
         dropWindow(ws);

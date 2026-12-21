@@ -91,13 +91,27 @@ Besides its own window, a computer reaches the server in four more ways. Each go
 
 Not yet over the Dreamshift network: the server browser's live video (WebRTC needs a TURN path through the network; the live view's JPEG pictures work).
 
-## Requests and the connection (phone apps)
+## Requests and the connection (every app)
 
-One model for every request of the iPhone and Android apps. Before it, the
+One model for every request of the iPhone and Android apps, and for every change (a send, an action) of the web and
+desktop app (`web/connection.ts`, `change` in `web/api.ts`: the same budgets, failure kinds and waits; the browser
+cannot tell "refused" from "no answer", so a failed fetch counts as no answer unless the browser knows it is offline,
+and a proxy's 502/503/504 without the service's own error text counts as no answer too; it has no node to start). Before it, the
 apps failed fast and differently in each place: a send while the node started again after a return to the app or a
 network change showed "Cannot reach the server over the Dreamshift network", a new chat whose answer was lost showed
 "Not started" and, sent again with a new id, started twice (#984), one failed list load made the app view only, and
 each waiting request ran a failed node start again, each up to a minute.
+
+The web and desktop app's live connection (`/ws`) finds a dead path the same way the phones' stream does with its
+heartbeats, but faster: after 10 s without any message the window sends `{"type":"ping"}` and the service answers
+`{"type":"pong"}` at once (`server/index.ts`); no message within 10 s after it, the window drops the socket, makes
+itself view only and connects again (`web/liveprobe.ts`). Coming to the front, the network coming back and a send
+that got no answer ask at once, with the same 10 s (a shorter deadline dropped slow but working connections). The
+backoff of the next tries starts over only once the service answered on the new connection, so a service that stalls
+again and again is not asked every second. A dropped socket also ends the reads still waiting for an answer on the old
+path, and a connection that opens again ends those started while it was down (`abortStaleReads` in `web/api.ts`; a
+read whose answer is already coming stays); each goes out again once the window is connected, at most twice. Before,
+the window waited 50 s of silence (its old rule, kept for a service that does not answer pings).
 
 1. **One readiness state.** The node is stopped, starting, ready or recovering (requests got no answer a moment ago,
    or the phone's network just changed; `MeshNet.state`, `MeshNode.state()`). There is one start at a time, shared by
@@ -109,7 +123,7 @@ each waiting request ran a failed node start again, each up to a minute.
    two such requesters ended each other's node every few seconds and neither server ever connected. A join with a new
    server's code (`takeOver`) and a notification's button in the background still start the other server's node.
 2. **Every request waits, then tries again by one rule.** `web/connection.cases.json` is the rule (iPhone
-   `ConnectionRules` in `ios/Dreamshift/Connection.swift`, Android `api/ConnectionRules.kt`; both run every case). A
+   `ConnectionRules` in `ios/Dreamshift/Connection.swift`, Android `api/ConnectionRules.kt`, web `web/connection.ts`; all three run every case). A
    request has a budget (a read 20 s, a send 30 s, longer when its own timeout is longer). A failure is one of:
    `refused` (nothing took the connection, e.g. the node's proxy is gone), `unreachable` (the proxy found no path to
    the server: its 502 says `X-Taskdesk-Net-Error: unreachable`), `noNetwork`, `start` (the node did not start) or

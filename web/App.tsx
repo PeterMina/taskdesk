@@ -80,7 +80,8 @@ import { routeLink, shareLink } from "./netlinks.ts";
 import { Dividers, resetWidths } from "./Dividers.tsx";
 import { SLASH_RUN, type SlashRunDetail } from "./SlashMenu.tsx";
 import type { BotStats, ChatSummary, Link, MacPage, Place, RemindFrom, SecretsNeeds, Sidebar, SystemStatus, WhatsAppSummary } from "./api.ts";
-import { nowLine, setViewOnly } from "./api.ts";
+import { abortStaleReads, NO_ANSWER_EVENT, nowLine, setViewOnly } from "./api.ts";
+import { check as checkProbe, CHECK_MS as PROBE_CHECK_MS, fresh as freshProbe, pinged, received as receivedProbe } from "./liveprobe.ts";
 import { remindAtOf, whenText } from "./when.ts";
 import { archiveKey, botAway, fixedBotListed, needsYou, needsYouShown, quietAway, viewFor, viewOf, type View } from "./view.ts";
 import { LinkPicker, taskLinks } from "./LinkPicker.tsx";
@@ -103,7 +104,7 @@ import { isPinned, pinsAfter, pinSections, PINNED_HEAD, REST_HEAD, withPins } fr
 // Whose pins the sidebar shows (web/pins.ts): mine; '' in single-user mode.
 const pinWho = () => myId() ?? "";
 import { forLists, linkTarget, mainOf, readSidePicks, shownSide, sideChatCounts, sideChatsOf, sideRedirect, stepChat, stepSide } from "./sidechats.ts";
-import { giveSideInput, setSideRoot, sideOwns } from "./chatowner.ts";
+import { giveSideInput, setSideRoot, sideOwns, useSideOwns } from "./chatowner.ts";
 import { SideTabs } from "./SideTabs.tsx";
 import { Peek } from "./Peek.tsx";
 import { RESYNC_MS, forkedTitle, loadRetryMs, mergeLoaded, mergeSome } from "./tasksync.ts";
@@ -178,7 +179,7 @@ import { useCatalogPage } from "./catalogstore.ts";
 import { PRIVACY_URL, webSettingsSections } from "./settingstree.ts";
 import { BrowserNotify, WebPushKinds, WebPushRow, LinkWhere, NameField, ProfilePictureField, Settings, SetAdvanced, SetGroup, SetRow, SetSwitch, SetTitle, SubpageRow, type SettingsId, type SettingsSection } from "./Settings.tsx";
 import { closePageForTerm, reopenPageForTerm } from "./termsettings.ts";
-import { appendStream, clearStream } from "./streamstore.ts";
+import { appendStream, clearStream, replaceStreams } from "./streamstore.ts";
 import { watchDictationEdits } from "./dictlearn.ts";
 import { history as undoHistory, isMuted, quote, record, recordCant, undoLast } from "./undo.ts";
 import { readHidden, setHidden, SIDE_HIDDEN_KEY, SIDE_ROW_NAME, SIDE_ROWS, SIDEBAR_GROUP_ROWS, type SideRow } from "./sidehide.ts";
@@ -2782,12 +2783,14 @@ export function App() {
     let ws: WebSocket;
     let closed = false;
     // Reconnect with backoff (1 s, 2 s, 4 s … 15 s), at once when the network comes back, the window shows again
-    // or the person clicks Retry. A socket that went silent (the service sends `hb` every 20 s) is dead even when
-    // the browser still calls it open (sleep, Wi-Fi switch, VPN down): drop it and connect again.
+    // or the person clicks Retry. A socket that no longer carries is dead even when the browser still calls it open
+    // (sleep, Wi-Fi switch, VPN down): the window asks the service itself (liveprobe.ts: a ping after 10 s without a
+    // message, a probe when the window comes to the front, the network comes back or a send got no answer), drops it
+    // and connects again.
     let attempt = 0;
     let retry: ReturnType<typeof setTimeout> | null = null;
-    let lastMsg = Date.now();
-    let heartbeats = false;
+    let probe = freshProbe(Date.now());
+    let pingId = 0;
     let since: number | null = null;
     const lost = () => {
       // View only until the service is back (api.ts setViewOnly): nothing is changed or sent meanwhile.
@@ -2808,7 +2811,19 @@ export function App() {
       try {
         ws.close();
       } catch {}
+      // Reads still waiting may hang on the same dead path: they go out again once the service is back (api.ts).
+      abortStaleReads();
       lost();
+    };
+    // Ask the service whether this connection still carries.
+    const ping = () => {
+      if (ws.readyState !== WebSocket.OPEN) return;
+      try {
+        ws.send(JSON.stringify({ type: "ping", id: ++pingId }));
+      } catch {
+        return drop();
+      }
+      probe = pinged(probe, Date.now());
     };
     const now = () => {
       if (closed || ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) return;
@@ -2856,9 +2871,14 @@ export function App() {
       ws.onopen = () => {
         // Reached the service once: the desktop app stops waiting to show its start page (electron/connect.cjs afterLoad).
         document.documentElement.dataset.live = "1";
-        attempt = 0;
+        // The backoff starts over only once the service answered on this connection (onmessage): a connection that
+        // opens and is found dead again and again (a stalled service) waits longer each time, never 1 s in a loop.
+        // Reads started while the window was cut off may hang on the dead path too: they go out again now (api.ts).
+        if (since !== null) abortStaleReads();
         since = null;
-        lastMsg = Date.now();
+        // One ping at once: a service that answers it is known to answer pings on this connection (liveprobe.ts).
+        probe = freshProbe(Date.now());
+        ping();
         setReconnect(null);
         setViewOnly(false);
         document.body.classList.remove("view-only");
@@ -2883,17 +2903,17 @@ export function App() {
       };
       ws.onclose = lost;
       ws.onmessage = (e) => {
-        lastMsg = Date.now();
         // `?batch=1` (server/index.ts): the messages of a few dozen ms come as one array, handled in order in one go.
         const data = JSON.parse(e.data);
-        for (const msg of Array.isArray(data) ? data : [data]) onMessage(msg);
+        const msgs = Array.isArray(data) ? data : [data];
+        const kind = msgs.some((m) => m?.type === "pong") ? "pong" : msgs.some((m) => m?.type === "hb") ? "hb" : undefined;
+        probe = receivedProbe(probe, Date.now(), kind);
+        attempt = 0;
+        for (const msg of msgs) onMessage(msg);
       };
       // A live message as the service sends it (JSON.parse gave `any` here before, too).
       const onMessage = (msg: any) => {
-        if (msg.type === "hb") {
-          heartbeats = true;
-          return;
-        }
+        if (msg.type === "hb" || msg.type === "pong") return;
         // The service stops in a moment (an update installs): the bar says so calmly while it is away (restartnotice.ts).
         if (msg.type === "server-restart") {
           noteRestart(msg);
@@ -2972,6 +2992,10 @@ export function App() {
           window.dispatchEvent(new Event(CHROME_BRIDGE_EVENT));
         } else if (msg.type === "system") {
           setSys(msg.system);
+        } else if (msg.type === "streams") {
+          // The agents' text as it is now, first after each (re)connect (server/index.ts): what was written meanwhile,
+          // and nothing of an answer that ended while the window was away (#6237). An older service sends none.
+          replaceStreams(msg.texts && typeof msg.texts === "object" ? msg.texts : {});
         } else if (msg.type === "delta") {
           appendStream(msg.taskId, msg.text);
         } else if (msg.type === "delta-clear") {
@@ -3058,21 +3082,32 @@ export function App() {
     };
     connect();
     const watchdog = setInterval(() => {
-      if (heartbeats && ws.readyState === WebSocket.OPEN && Date.now() - lastMsg > 50_000) drop();
-    }, 5000);
+      if (ws.readyState !== WebSocket.OPEN) return;
+      const v = checkProbe(probe, Date.now());
+      if (v === "dead") drop();
+      else if (v === "ping") ping();
+    }, PROBE_CHECK_MS);
     const resync = setInterval(() => {
       if (ws.readyState === WebSocket.OPEN && document.visibilityState === "visible") loadTasks();
     }, RESYNC_MS);
-    const online = () => now();
-    const offline = () => ws.readyState === WebSocket.OPEN && heartbeats && Date.now() - lastMsg > 25_000 && drop();
-    // Back in front (the desktop app after hours in the background, a laptop that woke up): connect, or load again.
+    // The network came back or went (only a hint, navigator.onLine): connect, or ask the open connection at once.
+    const online = () => (ws.readyState === WebSocket.OPEN ? ping() : now());
+    const offline = () => ping();
+    // Back in front (the desktop app after hours in the background, a laptop that woke up): ask the connection and
+    // load again, or connect.
     const visible = () => {
       if (document.visibilityState !== "visible") return;
-      if (ws.readyState === WebSocket.OPEN) loadTasks();
-      else now();
+      if (ws.readyState === WebSocket.OPEN) {
+        ping();
+        loadTasks();
+      } else now();
     };
+    // The window gets the focus, or a send got no answer (api.ts NO_ANSWER_EVENT): ask the connection at once.
+    const ask = () => ping();
     window.addEventListener("online", online);
     window.addEventListener("offline", offline);
+    window.addEventListener("focus", ask);
+    window.addEventListener(NO_ANSWER_EVENT, ask);
     document.addEventListener("visibilitychange", visible);
     return () => {
       closed = true;
@@ -3082,6 +3117,8 @@ export function App() {
       clearInterval(resync);
       window.removeEventListener("online", online);
       window.removeEventListener("offline", offline);
+      window.removeEventListener("focus", ask);
+      window.removeEventListener(NO_ANSWER_EVENT, ask);
       document.removeEventListener("visibilitychange", visible);
       ws.onclose = null;
       ws.close();
@@ -3225,6 +3262,8 @@ export function App() {
   const closeSideComposer = useCallback(() => setSideComposing(false), []);
   // The embedded chat's root (chatowner.ts: the app's chat keys go to it while the person works in it).
   const sideRootRef = useCallback((el: HTMLDivElement | null) => setSideRoot(el), []);
+  // Which of the two chats on screen gets the keys and the typing (chatowner.ts): the other one fades a little.
+  const sideHasKeys = useSideOwns();
   const sideMoveId = sideMove?.side.id;
   useEffect(() => {
     if (!sideMove) return;
@@ -8187,7 +8226,7 @@ export function App() {
     />
   ) : null;
   const sideChatPane = mainTask && sideChat ? (
-    <div className="side-chat-pane" ref={sideRootRef}>
+    <div className={`side-chat-pane ${sideHasKeys ? "has-keys" : "no-keys"}`} ref={sideRootRef}>
       <SideTabs
         sides={sideTabs}
         current={sideChat.id}
@@ -9381,7 +9420,7 @@ export function App() {
         )}
       </aside>
 
-      <main className="center">
+      <main className={`center${sideHasKeys ? " keys-in-side" : ""}`}>
         {pageView ? (
           pageView
         ) : creating ? (
