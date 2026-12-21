@@ -3177,7 +3177,14 @@ struct EventView: View {
                             if let q = split.quote { quoteBlock(q) }
                             if !shown.isEmpty {
                                 Group {
-                                    if msg.refs.isEmpty { Text(Markdown.inline(shown)) } else { RefText(text: shown, refs: msg.refs, paths: media) }
+                                    if !msg.refs.isEmpty {
+                                        RefText(text: shown, refs: msg.refs, paths: media)
+                                    } else if TextDir.ofMarkdown(shown) == .rtl {
+                                        // An Arabic, Hebrew or Persian message: its lines start on the right (TextDir).
+                                        Text(Markdown.inline(shown)).environment(\.layoutDirection, .rightToLeft)
+                                    } else {
+                                        Text(Markdown.inline(shown))
+                                    }
                                 }
                                 .selectableUnless(reply != nil || fork != nil || rewind != nil || onReact != nil)
                             }

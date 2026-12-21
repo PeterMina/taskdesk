@@ -173,8 +173,8 @@ struct Markdown: View {
     }
 
     private static func renderInline(_ s: String) -> AttributedString {
-        // In a right-to-left text, code is isolated left to right, so `save()` keeps its brackets (TextDir).
-        let src = TextDir.ofMarkdown(s) == .rtl ? TextDir.isolatingCode(s) : s
+        // In a right-to-left line, code is isolated left to right, so `save()` keeps its brackets (TextDir).
+        let src = TextDir.isolatingCode(s)
         var a = (try? AttributedString(markdown: src, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(src)
         for run in a.runs {
             if run.link != nil { a[run.range].underlineStyle = .single }

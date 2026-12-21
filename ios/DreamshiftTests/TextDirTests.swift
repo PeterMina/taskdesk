@@ -32,6 +32,9 @@ final class TextDirTests: XCTestCase {
 
     func testCodeIsIsolatedLeftToRight() {
         XCTAssertEqual(TextDir.isolatingCode("انقل `save()` الآن"), "انقل \u{2066}`save()`\u{2069} الآن")
+        // Each line by its own first letter; English is left as it is.
+        XCTAssertEqual(TextDir.isolatingCode("Note:\nانقل `save()` الآن"), "Note:\nانقل \u{2066}`save()`\u{2069} الآن")
+        XCTAssertEqual(TextDir.isolatingCode("Move `save()` now"), "Move `save()` now")
     }
 
     func testBlockDirection() {

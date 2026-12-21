@@ -45,8 +45,13 @@ enum TextDir: Equatable {
         of(replacing(linkTarget, in: replacing(code, in: replacing(taskBox, in: src, with: "$1"), with: " "), with: "]"))
     }
 
-    /// Markdown with each code span isolated left to right (LRI … PDI): in a right-to-left line `save()` keeps its brackets.
+    /// Markdown with the code spans of each right-to-left line isolated left to right (LRI … PDI), so `save()` keeps its
+    /// brackets. A line reads in the direction of its first letter; a line with none (only code) in that of the whole text.
     static func isolatingCode(_ src: String) -> String {
-        replacing(code, in: src, with: "\u{2066}$0\u{2069}")
+        guard src.contains("`") else { return src }
+        let whole = ofMarkdown(src)
+        return src.components(separatedBy: "\n").map { line in
+            (ofMarkdown(line) ?? whole) == .rtl ? replacing(code, in: line, with: "\u{2066}$0\u{2069}") : line
+        }.joined(separator: "\n")
     }
 }
