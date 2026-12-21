@@ -67,11 +67,12 @@ class MarkdownDirectionTest {
     }
 
     @Test
-    fun `an item keeps its list's side, and code in a right-to-left line reads left to right`() {
-        val ar = Md.inline("- انقل `save()` إلى الداخل\n- Second item", Color.Blue).text
-        assertEquals("• انقل \u2066save()\u2069 إلى الداخل\n\u200F• Second item", ar)
-        val en = Md.inline("- Open `web/App.tsx`\n- افتح الملف", Color.Blue).text
-        assertEquals("• Open web/App.tsx\n\u200E• افتح الملف", en)
+    fun `an item keeps its list's side, its full stop at its end, and code in a right-to-left line reads left to right`() {
+        // The mark keeps the bullet on the list's side; the isolate keeps the item's own order ("first." ends with ".").
+        val ar = Md.inline("- انقل `save()` إلى الداخل.\n- Run `pnpm test` first.", Color.Blue).text
+        assertEquals("• انقل \u2066save()\u2069 إلى الداخل.\n\u200F• \u2066Run pnpm test first.\u2069", ar)
+        val en = Md.inline("- Open `web/App.tsx`.\n- انقل `save()` إلى الداخل.", Color.Blue).text
+        assertEquals("• Open web/App.tsx.\n\u200E• \u2067انقل \u2066save()\u2069 إلى الداخل.\u2069", en)
         // English alone is drawn as before: no marks.
         assertEquals("• Move save()?", Md.inline("- Move `save()`?", Color.Blue).text)
     }

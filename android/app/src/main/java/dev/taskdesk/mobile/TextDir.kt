@@ -41,4 +41,9 @@ object TextDir {
 
     /** A direction mark: put first on a line, it gives the line that direction (an item that keeps its list's side). */
     fun mark(d: Dir) = if (d == Dir.RTL) "\u200F" else "\u200E"
+
+    /** Opens an isolate in that direction (RLI or LRI); [PDI] closes it. Text inside keeps its own order, so the full
+     *  stop of an English item in an Arabic list stays at its end. */
+    fun isolate(d: Dir) = if (d == Dir.RTL) "\u2067" else "\u2066"
+    const val PDI = "\u2069"
 }

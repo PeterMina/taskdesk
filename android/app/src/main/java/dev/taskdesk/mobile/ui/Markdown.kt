@@ -109,9 +109,11 @@ object Md {
      * Inline marks: **bold**, *italic*, `code`, [links](https://…) and [server files](/path); headings bold, "- " items as "• ".
      * Each line reads in the direction of its first letter (TextDir). A list item follows its list (the direction of its
      * first item): an English item in an Arabic list gets a right-to-left mark, so its bullet stays on the right with the
-     * others. In a right-to-left line, code is isolated left to right, so `save()` keeps its brackets.
+     * others, and its own text is isolated left to right, so its full stop stays at its end. In a right-to-left line,
+     * code is isolated left to right, so `save()` keeps its brackets.
      */
     fun inline(text: String, linkColor: androidx.compose.ui.graphics.Color): AnnotatedString = buildAnnotatedString {
+        val whole = TextDir.ofMarkdown(text)
         var listDir: TextDir.Dir? = null
         for ((i, raw) in text.split('\n').withIndex()) {
             if (i > 0) append('\n')
@@ -121,8 +123,12 @@ object Md {
             val list = listDir
             if (item == null) listDir = null
             else if (list == null) listDir = own
-            else if (own != null && own != list) append(TextDir.mark(list))
-            val rtl = (if (item != null) listDir else own) == TextDir.Dir.RTL
+            else if (own != null && own != list) {
+                append(TextDir.mark(list))
+                line = item.value + TextDir.isolate(own) + raw.substring(item.value.length) + TextDir.PDI
+            }
+            // The direction the line's text reads in: its own, else its list's, else the whole text's (a line of code).
+            val rtl = (own ?: (if (item != null) listDir else whole)) == TextDir.Dir.RTL
             val ltrCode = { c: String -> if (rtl) "\u2066$c\u2069" else c }
             val heading = Regex("^(#{1,6})\\s+").find(line)
             if (heading != null) line = line.substring(heading.value.length)
