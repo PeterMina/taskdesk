@@ -173,7 +173,9 @@ struct Markdown: View {
     }
 
     private static func renderInline(_ s: String) -> AttributedString {
-        var a = (try? AttributedString(markdown: s, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(s)
+        // In a right-to-left text, code is isolated left to right, so `save()` keeps its brackets (TextDir).
+        let src = TextDir.ofMarkdown(s) == .rtl ? TextDir.isolatingCode(s) : s
+        var a = (try? AttributedString(markdown: src, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(src)
         for run in a.runs {
             if run.link != nil { a[run.range].underlineStyle = .single }
             if let p = run.inlinePresentationIntent, p.contains(.code) {
@@ -200,7 +202,7 @@ private struct BlocksView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ForEach(Array(blocks.enumerated()), id: \.offset) { _, b in block(b) }
+            ForEach(Array(blocks.enumerated()), id: \.offset) { _, b in block(b).modifier(InDirection(dir: Markdown.direction(of: b))) }
         }
     }
 
@@ -258,6 +260,37 @@ private struct BlocksView: View {
     }
 }
 
+extension Markdown {
+    /// A block's direction: that of its first letter (TextDir). A list takes its first item's, a table its first cell's,
+    /// a quote its first block's; a rule and code have none.
+    static func direction(of b: Block) -> TextDir? {
+        switch b {
+        case let .heading(t, _), let .paragraph(t): return TextDir.ofMarkdown(t)
+        case let .list(items): return items.lazy.compactMap { TextDir.ofMarkdown($0.text) }.first
+        case let .table(head, rows): return (head + rows.joined()).lazy.compactMap { TextDir.ofMarkdown($0) }.first
+        case let .quote(inner): return inner.lazy.compactMap { direction(of: $0) }.first
+        case .rule, .code: return nil
+        }
+    }
+}
+
+/// A block in the direction of its first letter: an Arabic, Hebrew or Persian paragraph, list, quote or table sits on the
+/// right, its bullets, numbers, bar and columns on that side. A block in the direction around it, or with no letter, is
+/// drawn as before.
+private struct InDirection: ViewModifier {
+    let dir: TextDir?
+    @Environment(\.layoutDirection) private var around
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if let dir, (dir == .rtl ? LayoutDirection.rightToLeft : .leftToRight) != around {
+            content.frame(maxWidth: .infinity, alignment: .leading)
+                .environment(\.layoutDirection, dir == .rtl ? .rightToLeft : .leftToRight)
+        } else {
+            content
+        }
+    }
+}
+
 /// Copy lines: a paragraph or list item that is only inline code, with an optional "(note)" after it, is text the
 /// person copies somewhere. The same rule as web/copyline.ts; both run the cases of web/copyline.cases.json.
 struct CopyLine: Equatable {
@@ -307,6 +340,7 @@ private struct CopyLineView: View {
         .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).stroke(Palette.line, lineWidth: card ? 0.5 : 1))
         .contentShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
         .onTapGesture { copy() }
+        .environment(\.layoutDirection, .leftToRight) // code reads left to right, also in an Arabic list
     }
 
     private func copy() {
@@ -343,6 +377,7 @@ private struct CodeBlock: View {
             .accessibilityLabel(copied ? tr("Copied") : tr("Copy code"))
             .padding(6)
         }
+        .environment(\.layoutDirection, .leftToRight) // code reads left to right, also in an Arabic quote
     }
 
     private func copy() {

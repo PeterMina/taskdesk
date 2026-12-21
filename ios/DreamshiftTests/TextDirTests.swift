@@ -1,0 +1,44 @@
+import XCTest
+@testable import Dreamshift
+
+/// Text direction: every case of web/bidi.cases.json, the same cases web/bidi.test.ts and Android's TextDirTest run.
+final class TextDirTests: XCTestCase {
+    struct Cases: Decodable { var directions: [Case]; var markdown: [Case] }
+    struct Case: Decodable {
+        var name: String
+        var text: String?
+        var md: String?
+        var dir: String?
+    }
+
+    private func cases() throws -> Cases {
+        let url = try XCTUnwrap(Bundle(for: TextDirTests.self).url(forResource: "bidi.cases", withExtension: "json"))
+        return try JSONDecoder().decode(Cases.self, from: Data(contentsOf: url))
+    }
+
+    private func want(_ c: Case) -> TextDir? { c.dir.map { $0 == "rtl" ? .rtl : .ltr } }
+
+    func testDirections() throws {
+        let all = try cases().directions
+        XCTAssertGreaterThan(all.count, 5)
+        for c in all { XCTAssertEqual(TextDir.of(try XCTUnwrap(c.text, c.name)), want(c), c.name) }
+    }
+
+    func testMarkdown() throws {
+        let all = try cases().markdown
+        XCTAssertGreaterThan(all.count, 5)
+        for c in all { XCTAssertEqual(TextDir.ofMarkdown(try XCTUnwrap(c.md, c.name)), want(c), c.name) }
+    }
+
+    func testCodeIsIsolatedLeftToRight() {
+        XCTAssertEqual(TextDir.isolatingCode("انقل `save()` الآن"), "انقل \u{2066}`save()`\u{2069} الآن")
+    }
+
+    func testBlockDirection() {
+        let list = Markdown.Block.list([.init(marker: "•", level: 0, text: "`npm test`"), .init(marker: "•", level: 0, text: "شغّل الاختبار")])
+        XCTAssertEqual(Markdown.direction(of: list), .rtl)
+        XCTAssertEqual(Markdown.direction(of: .quote([.paragraph("Note: nothing changed yet.")])), .ltr)
+        XCTAssertEqual(Markdown.direction(of: .table(["الملف", "Change"], [["web/App.tsx", "نقل"]])), .rtl)
+        XCTAssertNil(Markdown.direction(of: .code("print(1)")))
+    }
+}
