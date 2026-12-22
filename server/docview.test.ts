@@ -185,6 +185,10 @@ test('number formats: text around the number stays (1.2K, 3 items, USD 1,234), s
   assert.equal(formatNumber(-1234, '#,##0;[Red]\\-#,##0'), '-1,234');
   assert.equal(formatNumber(1234, '#,##0 ;(#,##0)'), '1,234');
   assert.equal(formatNumber(0.25, '0.0%'), '25.0%');
+  // An escaped % is text, as the quoted one is: not scaled, and shown.
+  assert.equal(formatNumber(5, '0"%"'), '5%');
+  assert.equal(formatNumber(5, '0\\%'), '5%');
+  assert.equal(formatNumber(12.5, '0.0\\%'), '12.5%');
 });
 
 test('number formats keep quoted and escaped semicolons in the same section', () => {
@@ -680,4 +684,10 @@ test('Excel hour-only clocks omit minutes and honor the hour token width', () =>
   assert.equal(formatNumber(morning, 'hh'), '06');
   assert.equal(formatNumber(morning + 0.5, 'h'), '18');
   assert.equal(formatNumber(morning + 0.5, 'hh AM/PM'), '06 PM');
+});
+
+test('fontStack keeps a long font name whole at 64 characters', () => {
+  const stack = fontStack(`${'a'.repeat(63)}\u{1D400}tail`);
+  assert.equal(stack.split(',')[0], 'a'.repeat(63));
+  assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(stack), JSON.stringify(stack));
 });

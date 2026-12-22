@@ -867,15 +867,17 @@ async function answerProposal(ctx: Ctx, task: Task, card: AskEv, choice: string,
     // (it asked for the move; Always would also let it run on the Mac without asking).
     if (ctx.actor.kind === 'agent' || ctx.via) return { status: 403, body: { error: 'Only the owner of this chat can move it to their computer, by their own click.' } };
     if (notOwner) return { status: 403, body: { error: 'Only the owner of this chat can move it to their computer.' } };
-    patchEvent(task.id, card.id, { answered: true });
-    if (choice === 'move-always') setMacAuto(owner, true);
     if (choice !== 'move' && choice !== 'move-always') {
+      patchEvent(task.id, card.id, { answered: true });
       activity(task.id, 'place', 'Stays here, not on the Mac');
       void send(task.id, `${userName()} keeps this chat here (not on the Mac). Go on here; use run_on_mac for single steps on the Mac.`, 'continue', 'system');
       return { status: 200, body: { ok: true } };
     }
+    // No computer any more: nothing moves, so the card stays open and Always turns nothing on.
     const mac = listPlaces(task.owner ?? null).find((x) => x.id === p.place);
     if (!mac) return { status: 400, body: { error: 'No computer is paired any more.' } };
+    patchEvent(task.id, card.id, { answered: true });
+    if (choice === 'move-always') setMacAuto(owner, true);
     const prov = getProvider(task.provider);
     const no = elsewhereProblem(prov, mac.name, hubName(), false) ?? macAgentProblem(prov, task.owner ?? null);
     if (no) {
@@ -941,7 +943,11 @@ async function answerProposal(ctx: Ctx, task: Task, card: AskEv, choice: string,
   if (!fs.existsSync(task.cwd)) return { status: 400, body: { error: 'The folder of this chat does not exist any more.' } };
   patchEvent(task.id, card.id, { answered: true });
   const m = await sameModel(task);
-  if ('error' in m) return { status: 400, body: { error: m.error } };
+  // No model to start the new chat: the card opens again, so Split works once a model is picked.
+  if ('error' in m) {
+    patchEvent(task.id, card.id, { answered: undefined });
+    return { status: 400, body: { error: m.error } };
+  }
   const { want, routed, model } = m;
   const prompt = `${p.brief}
 
@@ -1304,7 +1310,7 @@ export function register(router: Router) {
     if (parts[1] === 'tasks' && parts[2] === 'archive' && parts.length === 3 && method === 'GET') {
       const list = listFor(ctx);
       if (url.searchParams.get('counts') === '1') return jsonCached(req, res, archiveCounts(list, ctx.person, isAdmin(ctx)));
-      const page = archivePage(list, archiveQuery(url));
+      const page = archivePage(list, { ...archiveQuery(url), person: ctx.person });
       return jsonCached(req, res, { tasks: page.tasks.map(slimTask), next: page.next, total: page.total });
     }
     if (parts[1] === 'tasks' && parts[2]) {
@@ -1912,7 +1918,7 @@ export function register(router: Router) {
             if (task.status === 'archived') return json(res, 200, { ok: true });
             const closedCard = closeOpenDone(task.id, 'Back to Bots');
             // Already idle and nothing open: a second click (a stale card, a double tap) changes and writes nothing.
-            if (!closedCard && task.status === 'input' && !task.pending && !task.busy) return json(res, 200, { ok: true, already: true });
+            if (!closedCard && task.status === 'input' && !task.pending && !task.asking && !task.busy && !task.remindAt) return json(res, 200, { ok: true, already: true });
             stop(task.id);
             updateTask(task.id, backToBots());
             // The row first: Undo brings back the side chats archived at its time or later (undoBackToBots).
@@ -2300,7 +2306,7 @@ export function register(router: Router) {
           const session = await forkAt(task.id, ev.id);
           const next = createTask({ id: typeof body.id === 'string' ? body.id : undefined, prompt: task.prompt, cwd: task.cwd, provider: task.provider ?? 'claude', model: task.model, title: forkedTitle(task.title), place: task.place, parentTaskId: task.id, ...origin(ctx, task.owner) });
           copyEvents(task.id, next.id, ev.id);
-          addEvent(next.id, { kind: 'status', text: `Forked from “${task.title}” before “${ev.text.split('\n')[0].slice(0, 80)}”.` });
+          addEvent(next.id, { kind: 'status', text: `Forked from “${task.title}” before “${clip(ev.text.split('\n')[0], 80)}”.` });
           updateTask(next.id, {
             status: 'input',
             pending: 'reply',
@@ -2461,7 +2467,9 @@ export async function startGithubReport(ctx: Ctx, report: Report, from?: Task | 
 }
 
 async function githubTask(ctx: Ctx, report: Report, from: Task | null | undefined, storedId: string | undefined, note: string): Promise<{ task: string } | { error: string; status: number }> {
-  const owner = from?.owner ?? ctx.person ?? undefined;
+  // The new chat runs as the person who asks for it, not as the owner of a chat whose report was attached to the input
+  // (a teammate may report a bug about a chat they can read; it must not start work in the other person's account).
+  const owner = ctx.person ?? from?.owner ?? undefined;
   const me = owner ? getPerson(owner) : undefined;
   const home = me ? personHome(me) : os.homedir();
   const want = defaultProvider(owner ?? currentPerson()).provider;

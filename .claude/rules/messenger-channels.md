@@ -18,6 +18,10 @@ paths:
 
 Single stars on Telegram and Slack (`toTelegram`, `toSlack`): a `*…*` pair is emphasis only when no space is next to a star on its inside, as in Markdown and the app's own chat, so a glob (`*.log and *.tmp`) or a product (`5 * 60 * 1000`) keeps its stars; tests in `server/telegram.test.ts` and `server/slack.test.ts`.
 
+Markdown autolinks on Telegram and Slack (`asideUrls` in `server/channels.ts`, which `toTelegram` and `toSlack` run on their escaped text): `<https://…>`, `<mailto:…>` and `<ada@example.com>` arrive as the address alone, as on WhatsApp (`toChatText`, #4918), not with the angle brackets as text; set aside like a bare address, so no mark rule runs inside one. `Promise<void>` stays text. Tests in `server/telegram.test.ts` and `server/slack.test.ts`.
+
+A bare address in Chinese or Japanese text (`asideUrls`) ends at that text's punctuation (`，。；！？、【】（）`, as mail's links in `web/mailview.ts`), which has no space after it: the rest of the sentence is not taken into the address, so its marks (`**明天**`) still turn bold on WhatsApp, Telegram and Slack. Test in `server/channels.test.ts`.
+
 Single underscores on Telegram (`toTelegram`): an `_…_` pair follows the same no-space rule, so `_ a _ and _ b _` keep their underscores while `_word_` stays italic; test in `server/telegram.test.ts`.
 
 A done report whose summary starts with a heading puts the ✅ after the heading's marks (`## ✅ Shipped …`, `cardDone`): every messenger reads a heading only at a line start, so the line shows as a heading there, not as `✅ ## …`; test in `server/channels.test.ts`.
@@ -30,3 +34,11 @@ See also (notes that name the same files; read them before you change shared rul
 Discord inline code and deep headings (`toDiscord` in `server/discord.ts`): inline code is set aside like fenced code blocks so image links inside backticks stay verbatim, and `####`–`######` headings pass through `unbold` so `#### **Summary**` becomes `**Summary**` instead of `****Summary****`; test in `server/discord.test.ts`.
 
 The conversion's own marks (`toTelegram`, `toDiscord`, `toSlack`): the message loses `\u0000` (the mark a part set aside carries) before anything else, as it already does in `toChatText`, and on Slack `\u0001` (bold, until it becomes `*`) with it. A message of the agent's or the person's that holds one of them — bytes of a file, a terminal capture, a log line — was read as such a mark and came back carrying another part's text, or `undefined`; the restore step also keeps text it finds no part for. Tests in `server/telegram.test.ts`, `server/discord.test.ts` and `server/slack.test.ts`.
+
+Mail quote headers shared by Inbox and the Email channel (`kit/lib/quotehead.mjs`) accept a fullwidth colon, as in Japanese reply headers. Tests in `kit/test/inboxsync.test.mjs` and `server/email.test.ts`.
+
+Thunderbird's quote header names the sender without an address in every language ("Le 14/12/2026 à 10:15, Jane a écrit :", "El 14/12/26 a las 10:15, Jane escribió:"): `quotehead.mjs` also knows a header by a short date and a time within its first three words (`SHORT_DATE_TIME`), so "stop" above it is a command; a date further into the line is the person's own. Tests in `server/email.test.ts` and `kit/test/inboxsync.test.mjs`.
+
+Apple Mail's forward in the Email channel is known by its shape in any language (`forwardAt` in `server/email.ts`): a short line ending with ":", then at least three header fields, the first with an <address> and one with a date and a time (`WHEN` in `kit/lib/quotehead.mjs`, as for Outlook's header). The forwarded mail goes to the rest of the mail like an English or German one, not into the person's own words. Test in `server/email.test.ts`.
+
+Outlook's header of the earlier mail without a separator above it (sender, date with a time, recipient, one more field) is read in the Email channel by the Inbox's shape rule (`outlookHeadAt` in `kit/lib/quotehead.mjs`, used in `splitMail` and `dropOwnQuote`), in any language: "stop" above it is a command, and the agent's own mail in it is left out. Test in `server/email.test.ts`.

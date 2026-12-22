@@ -21,6 +21,7 @@ import path from 'node:path';
 import { decodeWindows1252 } from '../web/csvtext.ts';
 import { child, find, findAll, kids, parseXml, rels, Zip, type XmlNode } from './officezip.ts';
 import { chartSvg, readChart } from './pptxchart.ts';
+import { clip } from '../web/imagerefs.ts';
 
 export const LIB_SEGMENT = '_dreamshift/';
 
@@ -422,11 +423,13 @@ function textAround(section: string, cur: string | undefined): [string, string, 
     } else if (ch === '_' || ch === '*') i++;
     else if (ch === '0' || ch === '#' || ch === '?') parts.push({ text: '', digit: true });
     else {
-      const c = ch === '\\' ? (section[++i] ?? '') : ch;
+      const escaped = ch === '\\';
+      const c = escaped ? (section[++i] ?? '') : ch;
       if (curAt < 0 && c === cur) curAt = parts.length;
       // A + shows as it is ("+0.0%" is +5.2%); the minus and brackets of a negative section, %, the point, the
-      // thousands comma and E are written by formatNumber itself.
-      if (!/[-()%,.Ee]/.test(c)) parts.push({ text: c });
+      // thousands comma and E are written by formatNumber itself. An escaped one is text (0\% is 5%, like 0"%"),
+      // except the minus and brackets, which a negative section would get twice.
+      if (escaped ? !/[-()]/.test(c) : !/[-()%,.Ee]/.test(c)) parts.push({ text: c });
     }
   }
   const first = parts.findIndex((x) => x.digit);
@@ -964,7 +967,7 @@ export function fontStack(face: string): string {
   const alt: Record<string, string> = { calibri: 'Carlito', 'calibri light': 'Carlito', cambria: 'Caladea', arial: 'Liberation Sans', 'times new roman': 'Liberation Serif', 'courier new': 'Liberation Mono' };
   const extra = alt[face.toLowerCase()];
   // Font names only of letters, digits, spaces, dots and dashes, in single quotes: nothing else of the file gets into the CSS.
-  const clean = face.replace(/[^\p{L}\p{N} .-]/gu, '').trim().slice(0, 64);
+  const clean = clip(face.replace(/[^\p{L}\p{N} .-]/gu, '').trim(), 64);
   return [clean, extra, '-apple-system', 'Segoe UI', 'Helvetica', 'Arial', 'sans-serif'].filter(Boolean).map((f) => (/^[\w-]+$/.test(f!) ? f : `'${f}'`)).join(',');
 }
 

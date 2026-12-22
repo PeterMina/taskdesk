@@ -54,6 +54,20 @@ test("trimText folds the tail after the sign-off and drops cid lines", () => {
   assert.equal(trimText("Hi\nok\n-- \nJane\n+49 1").rest, "-- \nJane\n+49 1");
 });
 
+test("plain-text mail folds 'Mit ... Grüßen' sign-offs", () => {
+  for (const signoff of ["Mit freundlichen Grüßen", "Mit besten Grüßen", "Mit herzlichen Grüßen"]) {
+    const t = `Hi Max,\n\nsee below.\n\n${signoff}\nJane Doe\nAcme Inc`;
+    assert.equal(trimText(t).rest, "Jane Doe\nAcme Inc", signoff);
+  }
+});
+
+test("plain-text mail folds Swiss sign-offs, written with ss for ß", () => {
+  for (const signoff of ["Freundliche Grüsse", "Mit freundlichen Grüssen", "Herzliche Grüsse", "Liebe Grüsse", "Gruss"]) {
+    const t = `Hoi Max,\n\nsiehe unten.\n\n${signoff}\nJane Muster\nMuster AG`;
+    assert.equal(trimText(t).rest, "Jane Muster\nMuster AG", signoff);
+  }
+});
+
 test("trimText keeps a message that goes on after its thanks", () => {
   for (const next of ["Could you send me the signed contract by Friday?", "Kannst du mir den Vertrag bis Freitag schicken?", "One more thing: the meeting moved to\n3pm.\n\nSam", "See attached.", "Can you call me"]) {
     const t = `Hi Max,\n\nThanks!\n\n${next}`;
@@ -88,6 +102,15 @@ test("linkify: brackets that belong to an address stay in it, the ones around it
   const wiki = "https://en.wikipedia.org/wiki/Mercury_(planet)";
   for (const text of [wiki, `See ${wiki}.`, `(see ${wiki})`]) assert.deepEqual(links(text), [wiki], text);
   assert.deepEqual(links("(https://example.com/x)"), ["https://example.com/x"]);
+});
+
+test("linkify: Chinese punctuation separates a bare URL from the rest of the sentence", () => {
+  const url = "https://example.org/报告?日期=今天";
+  const text = `请看 ${url}，明天确认。备用：https://example.org。`;
+  const parts = linkify(text);
+  assert.deepEqual(parts.filter((part) => part.href).map((part) => part.href), [url, "https://example.org"]);
+  assert.equal(parts.map((part) => part.text).join(""), text);
+  assert.deepEqual(linkify(`<${url}，附录>`), [{ text: `${url}，附录`, href: `${url}，附录` }]);
 });
 
 test("linkify: an apostrophe inside an address stays in it, one around it does not", () => {

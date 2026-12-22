@@ -34,7 +34,7 @@ Inbox search's from:/to: (`personHas` in `web/inboxsearch.ts`): a bare domain ma
 
 A synced mail keeps its Cc header next to To (`cc` on the message: `gmailThread` in `kit/lib/inboxsync.mjs`, `cleanMessage` in `server/inbox.ts`, `InboxMessage` in `web/inbox-rules.ts`). The search's to:/cc: (`searchParticipants`) and New mail's suggestions (`contactsOf` in `web/mailcompose.ts`) read both; read only `to` again and nobody in Cc is found or suggested (#5398). Mail synced before this has no `cc` until the sync reads its conversation again. Tests in `web/inboxsearch.test.ts`, `web/mailcompose.test.ts` and `kit/test/inboxsync.test.mjs`.
 
-Slack's text search does not know Dreamshift's Inbox or Archive state. After the provider returns results, the search route uses the known thread's current folder for `in:inbox` and `in:archive`; unknown hits remain available in unscoped searches. Gmail's folder operators still run at Gmail. Tests in `server/inboxsearch.test.ts`.
+Slack's text search does not know Dreamshift's Inbox or Archive state. After the provider returns results, the search route uses the known thread's current folder for `in:inbox` and `in:archive`; unknown hits remain available in unscoped searches. `-in:inbox` and `-in:archive` leave out only that folder, so Later conversations stay (`excludeInbox`, `excludeDone`). Gmail's folder operators still run at Gmail. Tests in `server/inboxsearch.test.ts`.
 
 Gmail gives each mail part's own bytes: a text part reads in the charset its Content-Type names (`partText` in `kit/lib/inboxsync.mjs`), UTF-8 when it names none or one the runtime does not know.
 
@@ -66,3 +66,7 @@ Only supplied snippet variables are expanded. Custom fields such as {constructor
 Gmail's HTML mail can reference an inline image by Content-ID even when the image part has no filename. The thread view resolves it under the usual inline-image limits. Covered by kit/test/inboxsync.test.mjs.
 
 Gmail body selection skips attached message parts and their descendants, even when they appear before the outer message body. The attachment still appears in the file list when Gmail gives it a filename.
+
+Calendar (`web/inboxcalendar.ts`): when two accounts contain the same provider event and occurrence, the agenda prefers a copy the person has not declined. The row opens that copy in its own account. Test `web/inboxcalendar.test.ts`.
+
+A plain-text mail folds its tail after a sign-off (`trimText` and `SIGNOFF` in `web/mailview.ts`); a German one is also known in Swiss spelling, "ss" for "ß" ("Freundliche Grüsse", "Mit freundlichen Grüssen", "Gruss"), as the Email channel's `SIGNOFF` in `server/email.ts` reads it. Test in `web/mailview.test.ts`.

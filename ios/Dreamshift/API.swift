@@ -47,6 +47,42 @@ struct ListDelta: Decodable {
     static let prefix = Data(#"{"changed""#.utf8)
 }
 
+/// The push stream's `tasks` with the change inline (server/mobilestream.ts, `?list=<ETag>`): what changed since the
+/// list `from` names, and the ETag of the list after it. The app takes it only onto exactly that list (Store.streamList).
+struct ListChange: Decodable, Equatable {
+    var etag: String
+    var from: String
+    var changed: [TaskItem] = []
+    var gone: [String] = []
+
+    /// The event's data; nil for the plain signal (`{}`) or data it cannot read (the app then loads the list).
+    static func parse(_ data: String) -> ListChange? {
+        guard data.hasPrefix(#"{"etag""#) else { return nil }
+        return try? JSONDecoder().decode(ListChange.self, from: Data(data.utf8))
+    }
+
+    var delta: ListDelta { ListDelta(changed: changed, gone: gone) }
+
+    init(etag: String, from: String, changed: [TaskItem] = [], gone: [String] = []) {
+        self.etag = etag; self.from = from; self.changed = changed; self.gone = gone
+    }
+
+    init(from decoder: Decoder) throws {
+        enum K: String, CodingKey { case etag, from, changed, gone }
+        let c = try decoder.container(keyedBy: K.self)
+        etag = try c.decode(String.self, forKey: .etag)
+        from = try c.decode(String.self, forKey: .from)
+        changed = try c.decodeIfPresent([TaskItem].self, forKey: .changed) ?? []
+        gone = try c.decodeIfPresent([String].self, forKey: .gone) ?? []
+    }
+
+    /// Two ETags name the same list (a weak and a strong form of one tag count as the same).
+    static func same(_ a: String, _ b: String) -> Bool {
+        func bare(_ t: String) -> Substring { t.hasPrefix("W/") ? t.dropFirst(2) : Substring(t) }
+        return bare(a) == bare(b)
+    }
+}
+
 extension ListDelta {
     init(from decoder: Decoder) throws {
         enum K: String, CodingKey { case changed, gone }
@@ -98,7 +134,7 @@ struct TaskItem: Codable, Identifiable, Equatable {
     /// What the session runs on now, always: "Sonnet 5.5 · Auto", "Opus 5.5", "glm-5.4 · OpenRouter".
     var modelText: String? {
         guard let m = model, !m.isEmpty else { return nil }
-        let names = ["opus": "Opus 5.5", "sonnet": "Sonnet 5.5", "haiku": "Haiku 5.5", "claude-fable-5-2": "Fable 5.2", "auto": "Automatic"]
+        let names = ["opus": "Opus 5.5", "sonnet": "Sonnet 5.5", "claude-opus-5-6": "Opus 5.6", "claude-sonnet-5-6": "Sonnet 5.6", "haiku": "Haiku 5.5", "claude-fable-5-2": "Fable 5.2", "auto": "Automatic"]
         let name = names[m] ?? ModelNames.name(m) ?? String(m.split(separator: "/").last ?? Substring(m))
         let provNames = ["openrouter": "OpenRouter", "codex": "Codex", "antigravity": "Antigravity"]
         let base = (provider != nil && provider != "claude") ? "\(name) · \(provNames[provider!] ?? provider!)" : name
@@ -2398,13 +2434,14 @@ struct API {
     /// `note`: "option + note", the person's own text along with a picked option (server asks.ts withNote).
     /// `voice`: the id of a recording from `voice(wav:)`; `text` is then only the typed part (may be empty).
     /// `voiceText`: the recording is dictated text sent before it was ready (a plain message, no audio).
-    func reply(_ id: String, text: String, mode: String = "continue", askId: String? = nil, note: String? = nil, voice: String? = nil, voiceText: Bool = false) async throws {
+    /// `key`: the reply's own Idempotency-Key, the same on every try (MessageOutbox); nil: `perform` picks one (SendKeys).
+    func reply(_ id: String, text: String, mode: String = "continue", askId: String? = nil, note: String? = nil, voice: String? = nil, voiceText: Bool = false, key: String? = nil) async throws {
         var body: [String: Any] = ["text": text, "mode": mode]
         if let askId { body["askId"] = askId }
         if let note, !note.isEmpty { body["note"] = note }
         if let voice { body["voice"] = voice }
         if voice != nil, voiceText { body["voiceText"] = true }
-        _ = try await send("/api/tasks/\(id)/reply", method: "POST", body: body)
+        _ = try await send("/api/tasks/\(id)/reply", method: "POST", body: body, key: key)
     }
 
     func previewGoalTracking(_ id: String, goalId: String) async throws -> BotTrackingPreview {
