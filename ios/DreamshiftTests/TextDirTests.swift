@@ -43,6 +43,10 @@ final class TextDirTests: XCTestCase {
         XCTAssertEqual(Markdown.direction(of: .quote([.paragraph("Note: nothing changed yet.")])), .ltr)
         XCTAssertEqual(Markdown.direction(of: .table(["الملف", "Change"], [["web/App.tsx", "نقل"]])), .rtl)
         XCTAssertNil(Markdown.direction(of: .code("print(1)")))
+        // A card draws a callout's "[!WARNING]" as an icon: its letters do not count.
+        XCTAssertEqual(Markdown.direction(of: .quote([.paragraph("[!WARNING]\nهذا يغيّر الإعداد")]), card: true), .rtl)
+        XCTAssertEqual(Markdown.direction(of: .quote([.paragraph("[!NOTE]"), .paragraph("هذا يغيّر الإعداد")]), card: true), .rtl)
+        XCTAssertEqual(Markdown.direction(of: .quote([.paragraph("[!WARNING]\nThis changes the setting")]), card: true), .ltr)
         // A task box is not a letter, also in a numbered item.
         XCTAssertEqual(Markdown.direction(of: .list([.init(marker: "1.", level: 0, text: "[x] افتح الملف")])), .rtl)
     }

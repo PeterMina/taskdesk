@@ -191,7 +191,8 @@ fun Markdown(text: String, modifier: Modifier = Modifier, muted: Boolean = false
                         while (i < lines.size && lines[i].trimStart().startsWith(">")) quote += lines[i++]
                         flushRun()
                         val q = quote.joinToString("\n") { it.trimStart().removePrefix(">").removePrefix(" ") }
-                        InDirection(q) { CardQuote(q, style) }
+                        // A callout's "[!WARNING]" is drawn as an icon: its letters do not count.
+                        InDirection(CardParts.calloutOf(q)?.second ?: q) { CardQuote(q, style) }
                         continue
                     }
                     if (card) {
