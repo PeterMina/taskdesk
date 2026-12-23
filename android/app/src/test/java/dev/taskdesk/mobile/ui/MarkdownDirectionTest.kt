@@ -60,6 +60,20 @@ class MarkdownDirectionTest {
     }
 
     @Test
+    fun `an Arabic callout sits on the right, the letters of its marker do not count`() {
+        show("> [!WARNING]\n> هذا يغيّر الإعداد", card = true)
+        val t = bounds("هذا يغيّر الإعداد")
+        assertTrue(box().right - t.right < t.left - box().left)
+    }
+
+    @Test
+    fun `an English callout stays on the left`() {
+        show("> [!WARNING]\n> This changes it", card = true)
+        val t = bounds("This changes it")
+        assertTrue(t.left - box().left < box().right - t.right)
+    }
+
+    @Test
     fun `a copy line in an Arabic step keeps the code on the left and Copy on the right`() {
         show("1. `npm test` (شغّل الاختبار)", card = true)
         assertTrue(bounds("1.").left >= bounds("npm test").right)

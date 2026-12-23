@@ -202,7 +202,7 @@ private struct BlocksView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ForEach(Array(blocks.enumerated()), id: \.offset) { _, b in block(b).modifier(InDirection(dir: Markdown.direction(of: b))) }
+            ForEach(Array(blocks.enumerated()), id: \.offset) { _, b in block(b).modifier(InDirection(dir: Markdown.direction(of: b, card: card))) }
         }
     }
 
@@ -262,14 +262,19 @@ private struct BlocksView: View {
 
 extension Markdown {
     /// A block's direction: that of its first letter (TextDir). A list takes its first item's, a table its first cell's,
-    /// a quote its first block's; a rule and code have none.
-    static func direction(of b: Block) -> TextDir? {
+    /// a quote its first block's; a rule and code have none. A card's callout (`card`) draws its "[!WARNING]" as an icon, so
+    /// those letters do not count.
+    static func direction(of b: Block, card: Bool = false) -> TextDir? {
         switch b {
         case let .heading(t, _), let .paragraph(t): return TextDir.ofMarkdown(t)
         // "- " in front: a task box a numbered item keeps in its text ("1. [x] …") does not count (TextDir).
         case let .list(items): return items.lazy.compactMap { TextDir.ofMarkdown("- " + $0.text) }.first
         case let .table(head, rows): return (head + rows.joined()).lazy.compactMap { TextDir.ofMarkdown($0) }.first
-        case let .quote(inner): return inner.lazy.compactMap { direction(of: $0) }.first
+        case let .quote(inner):
+            if card, case let .paragraph(first)? = inner.first, let call = CardParts.calloutOf(first) {
+                return TextDir.ofMarkdown(call.rest) ?? inner.dropFirst().lazy.compactMap { direction(of: $0) }.first
+            }
+            return inner.lazy.compactMap { direction(of: $0) }.first
         case .rule, .code: return nil
         }
     }
