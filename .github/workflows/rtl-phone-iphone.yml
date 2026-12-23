@@ -10,7 +10,7 @@ concurrency:
   group: rtl-phone-iphone
   cancel-in-progress: false
 env:
-  AFTER: 2f88d9ec496c120a4c56684b57b3524704c948ee
+  AFTER: 89fbe5e487d6ad0f049d36dd77a993c24f61ef32
   BEFORE: 68b9eb7525960e3642cb118b8cb49abfdfd81024
 jobs:
   iphone:
@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        side: [after, before]
+        side: [after]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:

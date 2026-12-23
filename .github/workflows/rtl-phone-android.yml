@@ -10,8 +10,8 @@ concurrency:
   group: rtl-phone-android
   cancel-in-progress: false
 env:
-  AFTER: 2f88d9ec496c120a4c56684b57b3524704c948ee
-  WITHOUT_FIX: 669b3121814c02e6d1b71c307ac7048ac04c7db3
+  AFTER: 89fbe5e487d6ad0f049d36dd77a993c24f61ef32
+  WITHOUT_FIX: 2f88d9ec496c120a4c56684b57b3524704c948ee
   BEFORE: 68b9eb7525960e3642cb118b8cb49abfdfd81024
 jobs:
   android:
@@ -40,6 +40,9 @@ jobs:
           if [ "$SIDE" = after ]; then sha="$AFTER"; else sha="$BEFORE"; fi
           git checkout -q --detach "$sha"
           git log -1 --format='%H %s'
+      - name: Parity check of the commits
+        if: matrix.what == 'tests'
+        run: node --version && node scripts/parity.mjs "$BEFORE"
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -49,7 +52,7 @@ jobs:
           cache-read-only: false
       - run: ./scripts/onepassword-sdk-android.sh
       - run: ./scripts/mesh-android.sh
-      - name: The new callout test fails without the fix
+      - name: The new table test fails without the fix
         if: matrix.what == 'tests'
         working-directory: android
         run: |
@@ -62,7 +65,7 @@ jobs:
           import glob, sys, xml.etree.ElementTree as T
           bad = [c.get('name') for f in glob.glob(sys.argv[1] + '/*.xml') for c in T.parse(f).iter('testcase') if c.find('failure') is not None]
           print('failed without the fix:', bad)
-          sys.exit(0 if len(bad) == 1 and 'Arabic callout' in bad[0] else 1)
+          sys.exit(0 if len(bad) == 1 and 'cell in an Arabic table' in bad[0] else 1)
           E
       - name: Unit tests
         if: matrix.what == 'tests'
