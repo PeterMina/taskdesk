@@ -60,6 +60,20 @@ class MarkdownDirectionTest {
     }
 
     @Test
+    fun `an English step in an Arabic list stays on the list's side, its full stop at its end`() {
+        show("1. افتح الملف\n2. Run `pnpm test` first.", card = true)
+        assertEquals(bounds("1.").right.value, bounds("2.").right.value, 0.5f)
+        assertTrue(bounds("2.").left >= bounds("\u2066Run pnpm test first.\u2069").right)
+    }
+
+    @Test
+    fun `an Arabic step in an English list stays on the left`() {
+        show("1. Open the file\n2. شغّل الاختبار.", card = true)
+        assertEquals(bounds("1.").left.value, bounds("2.").left.value, 0.5f)
+        assertTrue(bounds("2.").right <= bounds("\u2067شغّل الاختبار.\u2069").left)
+    }
+
+    @Test
     fun `an Arabic callout sits on the right, the letters of its marker do not count`() {
         show("> [!WARNING]\n> هذا يغيّر الإعداد", card = true)
         val t = bounds("هذا يغيّر الإعداد")
