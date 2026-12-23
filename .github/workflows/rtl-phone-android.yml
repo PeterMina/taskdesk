@@ -10,7 +10,8 @@ concurrency:
   group: rtl-phone-android
   cancel-in-progress: false
 env:
-  AFTER: 669b3121814c02e6d1b71c307ac7048ac04c7db3
+  AFTER: 2f88d9ec496c120a4c56684b57b3524704c948ee
+  WITHOUT_FIX: 669b3121814c02e6d1b71c307ac7048ac04c7db3
   BEFORE: 68b9eb7525960e3642cb118b8cb49abfdfd81024
 jobs:
   android:
@@ -23,9 +24,7 @@ jobs:
       matrix:
         include:
           - { side: after, what: pictures }
-          - { side: before, what: pictures }
           - { side: after, what: tests }
-          - { side: before, what: tests }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -50,6 +49,21 @@ jobs:
           cache-read-only: false
       - run: ./scripts/onepassword-sdk-android.sh
       - run: ./scripts/mesh-android.sh
+      - name: The new callout test fails without the fix
+        if: matrix.what == 'tests'
+        working-directory: android
+        run: |
+          f=app/src/main/java/dev/taskdesk/mobile/ui/Markdown.kt
+          git show "$WITHOUT_FIX:android/$f" > "$f"
+          "$RUNNER_TEMP/check/gradle_retry.sh" testDebugUnitTest --tests '*MarkdownDirectionTest*' || true
+          cp -R app/build/test-results/testDebugUnitTest "$RUNNER_TEMP/out/without-fix"
+          git checkout -q -- "$f" && git status --short
+          python3 - "$RUNNER_TEMP/out/without-fix" <<'E'
+          import glob, sys, xml.etree.ElementTree as T
+          bad = [c.get('name') for f in glob.glob(sys.argv[1] + '/*.xml') for c in T.parse(f).iter('testcase') if c.find('failure') is not None]
+          print('failed without the fix:', bad)
+          sys.exit(0 if len(bad) == 1 and 'Arabic callout' in bad[0] else 1)
+          E
       - name: Unit tests
         if: matrix.what == 'tests'
         working-directory: android
