@@ -1,0 +1,114 @@
+name: RTL phone check, iPhone
+# Runs the pull request's code (after) and the master it was last merged with (before) in an iPhone simulator: unit tests, then pictures of an Arabic chat.
+on:
+  push:
+    branches: [rtl-phone-check]
+    paths: ['.github/workflows/rtl-phone-iphone.yml', '.github/rtl-phone-check/demo_ar.py', '.github/rtl-phone-check/iphone_shots.sh']
+permissions:
+  contents: read
+concurrency:
+  group: rtl-phone-iphone
+  cancel-in-progress: true
+env:
+  AFTER: 669b3121814c02e6d1b71c307ac7048ac04c7db3
+  BEFORE: 68b9eb7525960e3642cb118b8cb49abfdfd81024
+jobs:
+  iphone:
+    name: iPhone, ${{ matrix.side }}
+    runs-on: macos-26
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [after, before]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - name: The code to check
+        id: code
+        env:
+          SIDE: ${{ matrix.side }}
+        run: |
+          cp -R .github/rtl-phone-check "$RUNNER_TEMP/check"
+          if [ "$SIDE" = after ]; then sha="$AFTER"; else sha="$BEFORE"; fi
+          git checkout -q --detach "$sha"
+          git log -1 --format='%H %s'
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          xcodebuild -version
+          dev="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for k,v in sorted(d.items(), reverse=True) if "iOS" in k for x in v if x["name"]=="iPhone 17"))')"
+          xcrun simctl list devices | grep "$dev"
+          echo "dev=$dev" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$dev" || true
+      - name: Built app from the cache
+        id: built
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ios/build/Build/Products
+            ios/DreamshiftNet.xcframework
+            ios/OnePasswordSDK
+          key: rtl-iphone-${{ steps.code.outputs.sha }}
+      - run: command -v xcodegen >/dev/null || brew install xcodegen
+      - name: Dreamshift network and 1Password SDK
+        if: steps.built.outputs.cache-hit != 'true'
+        run: |
+          scripts/onepassword-sdk-ios.sh
+          (cd ios && ../scripts/mesh-ios.sh)
+      - name: Project
+        working-directory: ios
+        run: TASKDESK_TEAM="" TASKDESK_ENTITLEMENTS="" TASKDESK_BUNDLE_ID=dev.taskdesk.mobile xcodegen generate --quiet
+      - name: Build
+        if: steps.built.outputs.cache-hit != 'true'
+        working-directory: ios
+        run: |
+          xcodebuild -project Dreamshift.xcodeproj -scheme Dreamshift -configuration Debug -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= build-for-testing -quiet
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.built.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ios/build/Build/Products
+            ios/DreamshiftNet.xcframework
+            ios/OnePasswordSDK
+          key: rtl-iphone-${{ steps.code.outputs.sha }}
+      - name: Pictures
+        id: shots
+        continue-on-error: true
+        env:
+          DEV: ${{ steps.code.outputs.dev }}
+        run: |
+          python3 "$RUNNER_TEMP/check/demo_ar.py" web/demo.json "$RUNNER_TEMP/demo-ar.json"
+          "$RUNNER_TEMP/check/iphone_shots.sh" ios/build/Build/Products/Debug-iphonesimulator/Dreamshift.app "$RUNNER_TEMP/demo-ar.json" "$RUNNER_TEMP/out/shots" "$DEV"
+      - name: Unit tests
+        id: tests
+        continue-on-error: true
+        working-directory: ios
+        env:
+          DEV: ${{ steps.code.outputs.dev }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          xcrun simctl uninstall "$DEV" dev.taskdesk.mobile || true
+          xcrun simctl ui "$DEV" appearance light
+          code=0
+          xcodebuild test-without-building -project Dreamshift.xcodeproj -scheme Dreamshift -destination "id=$DEV" -derivedDataPath build \
+            -only-testing:DreamshiftTests -testLanguage en -testRegion US -resultBundlePath "$RUNNER_TEMP/unit.xcresult" > "$RUNNER_TEMP/out/unit.log" 2>&1 || code=$?
+          xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/unit.xcresult" > "$RUNNER_TEMP/out/unit-summary.json" || true
+          xcrun xcresulttool get test-results tests --path "$RUNNER_TEMP/unit.xcresult" > "$RUNNER_TEMP/out/unit-tests.json" || true
+          grep -E "TextDirTests|error:|' failed |Executed " "$RUNNER_TEMP/out/unit.log" | tail -60 || true
+          exit "$code"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: iphone-${{ matrix.side }}
+          path: ${{ runner.temp }}/out/
+          retention-days: 7
+      - name: Result
+        env:
+          SHOTS: ${{ steps.shots.outcome }}
+          TESTS: ${{ steps.tests.outcome }}
+        run: |
+          echo "pictures: $SHOTS, unit tests: $TESTS" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$SHOTS" = success ] && [ "$TESTS" = success ]

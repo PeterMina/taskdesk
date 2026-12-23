@@ -1,0 +1,86 @@
+name: RTL phone check, Android
+# Runs the pull request's code (after) and the master it was last merged with (before) on an Android emulator: pictures of an Arabic chat, and the unit tests in their own job.
+on:
+  push:
+    branches: [rtl-phone-check]
+    paths: ['.github/workflows/rtl-phone-android.yml', '.github/rtl-phone-check/demo_ar.py', '.github/rtl-phone-check/android_shots.sh']
+permissions:
+  contents: read
+concurrency:
+  group: rtl-phone-android
+  cancel-in-progress: true
+env:
+  AFTER: 669b3121814c02e6d1b71c307ac7048ac04c7db3
+  BEFORE: 68b9eb7525960e3642cb118b8cb49abfdfd81024
+jobs:
+  android:
+    name: Android, ${{ matrix.what }} ${{ matrix.side }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { side: after, what: pictures }
+          - { side: before, what: pictures }
+          - { side: after, what: tests }
+          - { side: before, what: tests }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - name: The code to check
+        env:
+          SIDE: ${{ matrix.side }}
+        run: |
+          cp -R .github/rtl-phone-check "$RUNNER_TEMP/check"
+          mkdir -p "$RUNNER_TEMP/out"
+          if [ "$SIDE" = after ]; then sha="$AFTER"; else sha="$BEFORE"; fi
+          git checkout -q --detach "$sha"
+          git log -1 --format='%H %s'
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - run: ./scripts/onepassword-sdk-android.sh
+      - run: ./scripts/mesh-android.sh
+      - name: Unit tests
+        if: matrix.what == 'tests'
+        working-directory: android
+        run: |
+          code=0
+          ./gradlew --no-daemon testDebugUnitTest --continue || code=$?
+          cp -R app/build/test-results/testDebugUnitTest "$RUNNER_TEMP/out/results" || true
+          exit "$code"
+      - name: Build the app with the Arabic demo chats
+        if: matrix.what == 'pictures'
+        working-directory: android
+        run: |
+          python3 "$RUNNER_TEMP/check/demo_ar.py" ../web/demo.json "$RUNNER_TEMP/demo-ar.json"
+          cp "$RUNNER_TEMP/demo-ar.json" ../web/demo.json
+          ./gradlew --no-daemon assembleDebug
+          cp "$(find app/build/outputs/apk/debug -name '*.apk' | head -1)" "$RUNNER_TEMP/app.apk"
+      - name: KVM for the emulator
+        if: matrix.what == 'pictures'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        if: matrix.what == 'pictures'
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          script: ${{ runner.temp }}/check/android_shots.sh ${{ runner.temp }}/app.apk ${{ runner.temp }}/out/shots
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: android-${{ matrix.what }}-${{ matrix.side }}
+          path: ${{ runner.temp }}/out/
+          retention-days: 7
