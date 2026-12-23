@@ -10,8 +10,8 @@ concurrency:
   group: rtl-phone-android
   cancel-in-progress: false
 env:
-  AFTER: 89fbe5e487d6ad0f049d36dd77a993c24f61ef32
-  WITHOUT_FIX: 2f88d9ec496c120a4c56684b57b3524704c948ee
+  AFTER: c0e3b82ebeaaa0122ed757b4a70962f90f6f8c24
+  WITHOUT_FIX: 89fbe5e487d6ad0f049d36dd77a993c24f61ef32
   BEFORE: 68b9eb7525960e3642cb118b8cb49abfdfd81024
 jobs:
   android:
@@ -52,7 +52,7 @@ jobs:
           cache-read-only: false
       - run: ./scripts/onepassword-sdk-android.sh
       - run: ./scripts/mesh-android.sh
-      - name: The new table test fails without the fix
+      - name: The new step tests fail without the fix
         if: matrix.what == 'tests'
         working-directory: android
         run: |
@@ -65,7 +65,7 @@ jobs:
           import glob, sys, xml.etree.ElementTree as T
           bad = [c.get('name') for f in glob.glob(sys.argv[1] + '/*.xml') for c in T.parse(f).iter('testcase') if c.find('failure') is not None]
           print('failed without the fix:', bad)
-          sys.exit(0 if len(bad) == 1 and 'cell in an Arabic table' in bad[0] else 1)
+          sys.exit(0 if len(bad) == 2 and all('step in an' in b for b in bad) else 1)
           E
       - name: Unit tests
         if: matrix.what == 'tests'
