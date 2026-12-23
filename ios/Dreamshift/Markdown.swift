@@ -229,7 +229,7 @@ private struct BlocksView: View {
             VStack(alignment: .leading, spacing: 5) {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, it in
                     HStack(alignment: .firstTextBaseline, spacing: 7) {
-                        Text(it.level > 0 && it.marker == "•" ? "◦" : it.marker)
+                        ListMarker(marker: it.level > 0 && it.marker == "•" ? "◦" : it.marker)
                             .monospacedDigit().foregroundStyle(Palette.inkFaint)
                             .frame(minWidth: it.marker.count > 1 ? 20 : 10, alignment: .trailing)
                         if card {
@@ -614,6 +614,14 @@ struct CardLinkRow: View {
     }
 }
 
+/// A list item's bullet or number, in the direction it is laid out in (TextDir.listMarker).
+private struct ListMarker: View {
+    let marker: String
+    @Environment(\.layoutDirection) private var direction
+
+    var body: some View { Text(TextDir.listMarker(marker, rtl: direction == .rightToLeft)) }
+}
+
 /// A card's numbered list as steps: quiet numbers on the left, each line of the step as text, a link row or a copy line.
 private struct CardSteps: View {
     let items: [Markdown.Item]
@@ -623,7 +631,7 @@ private struct CardSteps: View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, it in
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(it.marker)
+                    ListMarker(marker: it.marker)
                         .font(.subheadline).monospacedDigit().foregroundStyle(Palette.inkFaint)
                         .frame(minWidth: 18, alignment: .leading)
                     CardLinesView(text: it.text, selectable: selectable)

@@ -50,4 +50,10 @@ final class TextDirTests: XCTestCase {
         // A task box is not a letter, also in a numbered item.
         XCTAssertEqual(Markdown.direction(of: .list([.init(marker: "1.", level: 0, text: "[x] افتح الملف")])), .rtl)
     }
+
+    func testListMarker() {
+        XCTAssertEqual(TextDir.listMarker("1.", rtl: true), "\u{200F}1.")
+        XCTAssertEqual(TextDir.listMarker("1.", rtl: false), "1.")
+        XCTAssertEqual(TextDir.listMarker("•", rtl: true), "•")
+    }
 }
