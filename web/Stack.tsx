@@ -621,7 +621,7 @@ function StackDockView({ task, stack, onClose }: StackDockProps) {
                     >
                       {k < 9 && <Kbd hint>{k + 1}</Kbd>}
                       <span className="opt-text">
-                        <span className="opt-label">{o.label}</span>
+                        <span className="opt-label"><bdi>{o.label}</bdi></span>
                         {o.description && <span className="opt-desc">{o.description}</span>}
                       </span>
                       {k === 0 && !/recommend/i.test(o.label) && <span className="dock-rec">{tr("Recommended")}</span>}
@@ -746,11 +746,11 @@ export function Overview({ stack, onGo, allowWithdrawn = false }: { stack: Stack
                     <StateBadge c={c} />
                   </td>
                   <td className="q">
-                    <span className="stack-id">{c.id}</span> {c.question}
+                    <span className="stack-id">{c.id}</span> <bdi>{c.question}</bdi>
                     {c.note && <div className="stack-note">{c.note}</div>}
                   </td>
                   <td>
-                    {c.decision?.label ?? ""}
+                    <bdi>{c.decision?.label}</bdi>
                     {c.decision?.note && <div className="stack-note">{c.decision.note}</div>}
                   </td>
                 </tr>

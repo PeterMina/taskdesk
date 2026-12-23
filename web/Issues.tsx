@@ -805,7 +805,7 @@ export function IssuesPage({ tasks, tasksLoaded = true, multi, onOpenTask, flash
           {i.priority > 0 && shows("priority") && <PriorityIcon p={i.priority} />}
           {shows("assignee") && <Avatar who={i.assignee} people={people} task={t} />}
         </div>
-        <div className="is-card-title"><Highlight text={i.text} query={q} /></div>
+        <div className="is-card-title" dir="auto"><Highlight text={i.text} query={q} /></div>
         <WaitChip issue={i} by={blocking} />
         {i.assignee === "agent" && t && i.status !== "done" && (
           <div className="is-card-now">
@@ -1047,7 +1047,7 @@ export function IssuesPage({ tasks, tasksLoaded = true, multi, onOpenTask, flash
             </DropdownMenuContent>
           </DropdownMenu>
         )}
-        <span className="is-row-title"><Highlight text={i.text} query={q} /></span>
+        <span className="is-row-title" dir="auto"><Highlight text={i.text} query={q} /></span>
         <WaitChip issue={i} by={blocking} />
         {i.assignee === "agent" && t && i.status !== "done" && <AgentState task={t} />}
         <span className="is-row-meta">
@@ -1156,7 +1156,7 @@ export function IssuesPage({ tasks, tasksLoaded = true, multi, onOpenTask, flash
         >
           <I.check />
         </button>
-        <span className="is-row-title"><Highlight text={i.text} query={q} /></span>
+        <span className="is-row-title" dir="auto"><Highlight text={i.text} query={q} /></span>
         <WaitChip issue={i} by={blocking} />
         {agent && !closed && <AgentState task={agent} />}
         {group === "all" && (

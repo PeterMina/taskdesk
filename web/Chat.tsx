@@ -898,7 +898,7 @@ export function DoneCard({ ev, answer }: { ev: Ev<"done">; answer?: DoneAnswer }
           {todos.map((t, i) => (
             <div key={t.text + i} className={`todo ${t.done ? "done" : ""}`}>
               <span className="todo-box" role="img" aria-label={t.done ? tr("Done") : tr("Open")}>{t.done && <I.check />}</span>
-              <span className="todo-text">{t.text}</span>
+              <span className="todo-text" dir="auto">{t.text}</span>
             </div>
           ))}
         </div>

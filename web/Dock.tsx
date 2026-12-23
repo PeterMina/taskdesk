@@ -299,7 +299,7 @@ function DockAsk({ p, ask }: { p: DockProps; ask: AskEv }) {
                     {on && n <= 9 && <Kbd hint>{n}</Kbd>}
                     <span className="opt-text">
                       <span className="opt-label">
-                        {c.label}
+                        <bdi>{c.label}</bdi>
                         {c.secret && <Badge>{tr("secret")}</Badge>}
                         {run && (
                           <span className={`cmd-state ${ok ? "ok" : "failed"}`}>
@@ -375,7 +375,7 @@ function DockAsk({ p, ask }: { p: DockProps; ask: AskEv }) {
                     >
                       {on && cmds + k < 9 && <Kbd hint>{cmds + k + 1}</Kbd>}
                       <span className="opt-text">
-                        <span className="opt-label">{o.label}</span>
+                        <span className="opt-label"><bdi>{o.label}</bdi></span>
                         {o.description && <span className="opt-desc">{o.description}</span>}
                       </span>
                       {k === 0 && modEnter && <Kbd className="dock-mod">⌘↵</Kbd>}
@@ -657,7 +657,7 @@ function DockPages({ task, ask, cmds, onRunCmd, onSend }: { task: string; ask: A
       <Label key={k} htmlFor={id} className={`ask-page-opt${on ? " on" : ""}`}>
         {page.multi ? <Checkbox id={id} aria-keyshortcuts={ariaKeys(n <= 9 && n)} className="ask-mark box" checked={on} onCheckedChange={() => choose(k)} /> : <RadioGroupItem id={id} aria-keyshortcuts={ariaKeys(n <= 9 && n)} value={String(k)} className="ask-mark dot" onClick={() => k < 0 && on && writeOther(at)} onFocus={(e) => { if (!on && e.currentTarget.matches(":focus-visible")) choose(k); }} />}
         <span className="opt-text">
-          <span className="opt-label">{label}</span>
+          <span className="opt-label"><bdi>{label}</bdi></span>
           {desc && <span className="opt-desc">{desc}</span>}
         </span>
         {n <= 9 && <Kbd hint>{n}</Kbd>}
@@ -802,7 +802,7 @@ function DockSplit({ p, ask }: { p: DockProps; ask: AskEv }) {
                 <button type="button" className={`dock-opt${k === 0 ? " first" : ""}`} disabled={!!sending} aria-busy={sending === (o.reply || o.label)} onClick={() => send(o)} aria-keyshortcuts={ariaKeys(k + 1)}>
                   <Kbd hint>{k + 1}</Kbd>
                   <span className="opt-text">
-                    <span className="opt-label">{sending === (o.reply || o.label) ? <Shimmer>{label}</Shimmer> : label}</span>
+                    <span className="opt-label"><bdi>{sending === (o.reply || o.label) ? <Shimmer>{label}</Shimmer> : label}</bdi></span>
                     <span className="opt-desc">{desc}</span>
                   </span>
                 </button>
@@ -907,7 +907,7 @@ function DockProposal({ p, ask }: { p: DockProps; ask: AskEv }) {
                 <button type="button" className={`dock-opt${k === 0 ? " first" : ""}`} disabled={!!sending} aria-busy={sending === (o.reply || o.label)} onClick={() => pick(o)} aria-keyshortcuts={ariaKeys(key <= 9 && key)}>
                   {key <= 9 && <Kbd hint>{key}</Kbd>}
                   <span className="opt-text">
-                    <span className="opt-label">{sending === (o.reply || o.label) ? <Shimmer>{o.label}</Shimmer> : o.label}</span>
+                    <span className="opt-label"><bdi>{sending === (o.reply || o.label) ? <Shimmer>{o.label}</Shimmer> : o.label}</bdi></span>
                     {o.description && <span className="opt-desc">{o.description}</span>}
                   </span>
                 </button>
@@ -998,7 +998,7 @@ function DockDone({ p, done }: { p: DockProps; done: DoneEv }) {
             {todos.map((t, i) => (
               <Label key={t.text + i} htmlFor={`${uid}-todo-${i}`} className={`todo ${t.done ? "done" : ""}`} data-tip={t.done ? tr("Mark as open") : tr("Mark as done")}>
                 <Checkbox id={`${uid}-todo-${i}`} className="todo-box" checked={!!t.done} onCheckedChange={(v) => p.onTodo(i, v === true)} />
-                <span className="todo-text">{t.text}</span>
+                <span className="todo-text" dir="auto">{t.text}</span>
               </Label>
             ))}
           </div>
@@ -1018,7 +1018,7 @@ function DockDone({ p, done }: { p: DockProps; done: DoneEv }) {
                   >
                     {k < 9 && <Kbd hint>{k + 1}</Kbd>}
                     <span className="opt-text">
-                      <span className="opt-label">{steps[i].label}</span>
+                      <span className="opt-label"><bdi>{steps[i].label}</bdi></span>
                       {stepText(steps[i]) && <span className="opt-desc">{stepText(steps[i])}</span>}
                     </span>
                     {k === 0 && s.keys.length > 1 && !/recommend/i.test(steps[i].label) && <span className="dock-rec">{tr("Recommended")}</span>}

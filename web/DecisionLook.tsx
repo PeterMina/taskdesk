@@ -95,9 +95,9 @@ export function FoldRow({ icon, title, answer, tone, extra, onOpen, tip, data }:
     // design-lint: allow a whole card line that opens, not a Button
     <button type="button" className={`fold-row${icon === "done" ? " ok" : ""}`} onClick={onOpen} data-tip={tip ?? tr("Show the whole card")} aria-expanded={false} {...data}>
       <span className="fold-row-icon">{node}</span>
-      <span className="fold-row-title">{title}</span>
+      <span className="fold-row-title" dir="auto">{title}</span>
       {extra}
-      {answer && <span className={`fold-row-answer${tone ? ` ${tone}` : ""}`} title={answer}>{answer}</span>}
+      {answer && <span className={`fold-row-answer${tone ? ` ${tone}` : ""}`} title={answer} dir="auto">{answer}</span>}
       <span className="fold-row-chev">
         <I.chevron />
       </span>

@@ -120,3 +120,24 @@ for (const c of cases.markdown) test(`markDirection on Markdown: ${c.name}`, () 
   mark(...blocks);
   assert.equal(blocks[0].dir() ?? null, c.dir);
 });
+
+// A to-do's title and a folded card are one line, cut when it is too long: with dir="auto" the text reads in its own direction and is
+// cut at its end, so an Urdu title keeps its first words. Every element that draws one has it.
+const TODO = /<\w+([^<>]*)>\s*(?:<Highlight text=\{[ir]\.text\}|\{[brt]\.text\})/g;
+const FOLDED = /<\w+([^<>]*)>\{(?:title|answer)\}/g;
+for (const [file, line, count] of [
+  ['Issues.tsx', TODO, 3], ['IssueBlockers.tsx', TODO, 2], ['Todos.tsx', TODO, 1], ['Chat.tsx', TODO, 1], ['Dock.tsx', TODO, 1], ['DecisionLook.tsx', FOLDED, 2],
+] as const) test(`${file}: a one-line text a person or an agent wrote has dir="auto"`, () => {
+  const lines = [...fs.readFileSync(new URL(`./${file}`, import.meta.url), 'utf8').matchAll(line)];
+  assert.equal(lines.length, count);
+  for (const [tag, attrs] of lines) assert.match(attrs, / dir="auto"/, tag);
+});
+
+// An option's name shares a flex row with its badges, and there Firefox does not use the row's unicode-bidi for the bare text: the
+// name is in a <bdi>, which reads in its own direction in every browser.
+for (const [file, count] of [['Dock.tsx', 6], ['Stack.tsx', 1]] as const) test(`${file}: the name of an option is in a <bdi>`, () => {
+  const src = fs.readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');
+  const names = [...src.matchAll(/<span className="opt-label">\s*(\S+)/g)].map((m) => m[1]).filter((first) => !/^\{tr\(|^<I\./.test(first));
+  assert.equal(names.length, count);
+  for (const first of names) assert.match(first, /^<bdi>/);
+});

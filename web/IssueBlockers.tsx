@@ -51,7 +51,7 @@ export function BlockedBy({ issue: i, all, by, onChange }: { issue: Issue; all: 
         return (
           <span key={id} className={`is-lbl removable is-blocker ${b && !open(b.status) ? "closed" : ""}`} data-tip={b ? b.text : tr("A to-do you don't see")}>
             <b>{b?.key ?? "…"}</b>
-            {b && <span className="is-blocker-text">{b.text}</span>}
+            {b && <span className="is-blocker-text" dir="auto">{b.text}</span>}
             <IconButton size="sm" className="close-x" label={tr("Stop waiting for {key}", { key: b?.key ?? "" })} onClick={() => onChange(ids.filter((x) => x !== id))}>
               <I.close />
             </IconButton>
@@ -111,7 +111,7 @@ function BlockerPick({ choices, onPick }: { choices: Issue[]; onPick: (i: Issue)
         {rows.map((r, k) => (
           <div key={r.id} id={`${listId}-${k}`} role="option" aria-selected={k === hi} className={menuItem} data-highlighted={k === hi ? "" : undefined} onMouseEnter={() => setHi(k)} onMouseDown={(e) => (e.preventDefault(), pick(r))}>
             <b className="is-blocker-key">{r.key}</b>
-            <Highlight text={r.text} query={value} />
+            <span className="is-blocker-title" dir="auto"><Highlight text={r.text} query={value} /></span>
           </div>
         ))}
       </PopoverContent>

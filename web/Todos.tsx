@@ -199,7 +199,7 @@ export const YourTodos = memo(function YourTodos({ tasks, all, onOpen, onTick, o
       <div className={`todo-row${r.done ? " done" : ""}`} key={r.key}>
         <Checkbox className="todo-check" checked={r.done} aria-label={r.done ? tr("Not done after all") : tr("Mark as done")} data-tip={r.done ? tr("Not done after all") : tr("Mark as done")} onCheckedChange={(v) => flip(r, v === true)} />
         <button type="button" className="todo-row-text" onClick={() => setEditing(r)} data-tip={tr("Edit: due date, reminders, group")}>
-          <span className="todo-row-title">{r.text}</span>
+          <span className="todo-row-title" dir="auto">{r.text}</span>
           {(due || g || from || agent || !!r.priority) && (
             <span className="todo-row-meta">
               {!!r.priority && !r.done && (
