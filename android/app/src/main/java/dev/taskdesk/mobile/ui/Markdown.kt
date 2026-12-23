@@ -200,6 +200,8 @@ fun Markdown(text: String, modifier: Modifier = Modifier, muted: Boolean = false
                     run.clear()
                 }
                 val lines = b.text.split('\n')
+                // A card's steps are one list and sit on one side: that of the first step with a letter.
+                val steps = if (card) lines.firstNotNullOfOrNull { if (STEP.containsMatchIn(it)) TextDir.ofMarkdown(it) else null } else null
                 var i = 0
                 while (i < lines.size) {
                     val line = lines[i++]
@@ -218,14 +220,17 @@ fun Markdown(text: String, modifier: Modifier = Modifier, muted: Boolean = false
                         val link = CardParts.linkLine(rest)
                         if (step != null || link != null) {
                             flushRun()
+                            // A step that reads against its list keeps its own order, so its full stop stays at its end.
+                            val own = TextDir.ofMarkdown(line) ?: TextDir.Dir.LTR
+                            val shown = if (step == null || steps == null || own == steps) rest else TextDir.isolate(own) + rest + TextDir.PDI
                             val body: @Composable () -> Unit = {
                                 when {
                                     link != null -> CardLinkRow(link)
                                     Md.copyLine(rest) != null -> CopyLineRow(Md.copyLine(rest)!!)
-                                    else -> Text(Md.inline(rest, p.info), style = style, color = color)
+                                    else -> Text(Md.inline(shown, p.info), style = style, color = color)
                                 }
                             }
-                            InDirection(line) { if (step != null) CardStep(step.groupValues[1], body) else body() }
+                            if (step != null) InDirection(steps) { CardStep(step.groupValues[1], body) } else InDirection(line, body)
                             continue
                         }
                     }
@@ -246,13 +251,16 @@ fun Markdown(text: String, modifier: Modifier = Modifier, muted: Boolean = false
 
 /**
  * [content] laid out in the direction of [text]'s first letter (TextDir, web/bidi.ts): an Arabic, Hebrew or Persian
- * paragraph, step or quote sits on the right, its number, bar and buttons on that side. Text in the direction around it,
- * or with no letter, is drawn as before.
+ * paragraph or quote sits on the right, its bar and buttons on that side. Text in the direction around it, or with no
+ * letter, is drawn as before.
  */
 @Composable
-private fun ColumnScope.InDirection(text: String, content: @Composable () -> Unit) {
+private fun ColumnScope.InDirection(text: String, content: @Composable () -> Unit) = InDirection(TextDir.ofMarkdown(text), content)
+
+@Composable
+private fun ColumnScope.InDirection(own: TextDir.Dir?, content: @Composable () -> Unit) {
     val around = LocalLayoutDirection.current
-    val dir = when (TextDir.ofMarkdown(text)) {
+    val dir = when (own) {
         TextDir.Dir.RTL -> LayoutDirection.Rtl
         TextDir.Dir.LTR -> LayoutDirection.Ltr
         null -> around
