@@ -7,6 +7,7 @@ adb wait-for-device
 adb install -r "$apk"
 for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 0; done
 adb shell settings put global sysui_demo_allowed 1
+adb shell settings put global hide_error_dialogs 1 # no "isn't responding" box of the system over the pictures
 bar() {
   adb shell am broadcast -a com.android.systemui.demo -e command enter >/dev/null
   adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 0941 >/dev/null
@@ -36,3 +37,4 @@ shot card-light light 8 --es taskId ar3
 shot card-dark dark 8 --es taskId ar3
 shot english-light light 8 --es taskId en1
 ls -la "$out"
+if grep -l "responding" "$out"/*.xml; then echo "A system box covers these pictures"; exit 1; fi
