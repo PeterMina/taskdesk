@@ -1,5 +1,6 @@
 """Puts Arabic chats (and one English one, as the control) on top of the apps' built-in demo.
-Usage: demo_ar.py <web/demo.json> <out.json>. Only for the phone pictures; the unit tests run with the real file."""
+Usage: demo_ar.py <web/demo.json> <out.json>. Only for the phone pictures; the unit tests run with the real file.
+No "##" in the texts: the demo passes them through tr(), which drops what follows it (a key's context)."""
 import json
 import sys
 
@@ -21,7 +22,7 @@ useEffect(() => {
 
 The fix is small: سطر واحد فقط."""
 
-RICH = """## الخطوات
+RICH = """# الخطوات
 
 1. افتح الملف `web/App.tsx`.
 2. انقل الاستدعاء:
@@ -59,7 +60,7 @@ CARD = """اتبع هذه الخطوات لتفعيل الحفظ:
 | الملف | web/App.tsx |
 | الحالة | Ready. |"""
 
-ENGLISH = """## What I found
+ENGLISH = """# What I found
 
 The `save()` call runs before the data has loaded. See `web/App.tsx`.
 
@@ -105,6 +106,7 @@ for n, (tid, title, preview, pending, events) in enumerate(CHATS):
         task["pending"] = pending
     tasks.append(task)
     demo["events"][tid] = events
+assert "##" not in json.dumps([c[4] for c in CHATS])
 demo["tasks"] = tasks + demo["tasks"]
 with open(sys.argv[2], "w", encoding="utf-8") as f:
     json.dump(demo, f, ensure_ascii=False)

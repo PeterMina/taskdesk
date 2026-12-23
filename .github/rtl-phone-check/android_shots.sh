@@ -18,14 +18,20 @@ shot() { # name, light|dark, wait, start args
   adb shell cmd uimode night "$([ "$look" = dark ] && echo yes || echo no)" >/dev/null
   adb shell am start -W -n "$activity" --ez demo true --ez noDemoBar true "$@" >/dev/null
   sleep "$wait"; bar; sleep 1
+  case "${MOVE:-}" in
+    down) for _ in 1 2 3; do adb shell input swipe 540 1700 540 500 250; sleep 1; done ;;
+    top) for _ in 1 2 3; do adb shell input swipe 540 700 540 1700 250; sleep 1; done ;;
+  esac
   adb shell screencap -p "/sdcard/$name.png"; adb pull "/sdcard/$name.png" "$out/$name.png" >/dev/null
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb pull /sdcard/ui.xml "$out/$name.xml" >/dev/null || true
 }
 shot _warmup light 20; rm -f "$out"/_warmup.*
 shot list-light light 8
+MOVE=down shot list-end-light light 8
 shot reply-light light 8 --es taskId ar1
 shot reply-dark dark 8 --es taskId ar1
 shot blocks-light light 8 --es taskId ar2
+MOVE=top shot blocks-top-light light 8 --es taskId ar2
 shot card-light light 8 --es taskId ar3
 shot card-dark dark 8 --es taskId ar3
 shot english-light light 8 --es taskId en1

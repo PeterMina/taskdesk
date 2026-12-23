@@ -8,7 +8,7 @@ permissions:
   contents: read
 concurrency:
   group: rtl-phone-iphone
-  cancel-in-progress: true
+  cancel-in-progress: false
 env:
   AFTER: 669b3121814c02e6d1b71c307ac7048ac04c7db3
   BEFORE: 68b9eb7525960e3642cb118b8cb49abfdfd81024
