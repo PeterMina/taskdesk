@@ -54,4 +54,8 @@ enum TextDir: Equatable {
             (ofMarkdown(line) ?? whole) == .rtl ? replacing(code, in: line, with: "\u{2066}$0\u{2069}") : line
         }.joined(separator: "\n")
     }
+
+    /// A list item's number has no letter, so on its own it reads left to right: in a right-to-left list a mark in front
+    /// puts its full stop on the left, as on Android. A bullet or a task box stays as it is.
+    static func listMarker(_ marker: String, rtl: Bool) -> String { rtl && marker.hasSuffix(".") ? "\u{200F}" + marker : marker }
 }
