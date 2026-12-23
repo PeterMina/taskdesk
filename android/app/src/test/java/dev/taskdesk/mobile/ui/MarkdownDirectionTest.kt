@@ -92,4 +92,14 @@ class MarkdownDirectionTest {
         // English alone is drawn as before: no marks.
         assertEquals("• Move save()?", Md.inline("- Move `save()`?", Color.Blue).text)
     }
+
+    @Test
+    fun `an English cell in an Arabic table keeps its full stop at its end`() {
+        val ar = Md.inline("| الملف | التغيير |\n| --- | --- |\n| web/App.tsx | نقل سطر |\n| الحالة | Ready. |\n| `save()` | Ready. |", Color.Blue).text
+        assertEquals("| الملف | التغيير |\n| --- | --- |\n| \u2066web/App.tsx\u2069 | نقل سطر |\n| الحالة | \u2066Ready.\u2069 |\n| \u2066save()\u2069 | \u2066Ready.\u2069 |", ar)
+        // An Arabic cell in an English table, the other way round; a bar in code is no cell.
+        assertEquals("| File | \u2067تم.\u2069 |\n| a|b | 3 files |", Md.inline("| File | تم. |\n| `a|b` | 3 files |", Color.Blue).text)
+        // English alone is drawn as before.
+        assertEquals("| File | Ready. |", Md.inline("| File | Ready. |", Color.Blue).text)
+    }
 }

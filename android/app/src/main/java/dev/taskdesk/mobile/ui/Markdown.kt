@@ -105,12 +105,27 @@ object Md {
 
     private val INLINE = Regex("""\*\*(.+?)\*\*|`([^`]+)`|\[([^\]]+)]\(((?:https?://|/(?!/))[^)\s]+)\)|(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?!\w)""")
 
+    /** The bars between the cells of a table row; one inside code or after a backslash is text. */
+    private val BAR = Regex("""(?<!\\)\|(?=(?:[^`]*`[^`]*`)*[^`]*$)""")
+
+    private fun isRow(line: String): Boolean = line.trim().let { it.length > 2 && it.startsWith("|") && it.endsWith("|") }
+
+    /** A table row whose cells that read against [around] (the table's direction) are isolated in their own, so "Ready."
+     *  in an Arabic row keeps its full stop at its end. A row that reads one way is left as it is. */
+    private fun cells(line: String, around: TextDir.Dir?): String = line.split(BAR).joinToString("|") { cell ->
+        val own = TextDir.ofMarkdown(cell)
+        val text = cell.trim()
+        if (around == null || own == null || own == around) cell
+        else cell.substringBefore(text) + TextDir.isolate(own) + text + TextDir.PDI + cell.substringAfterLast(text)
+    }
+
     /**
      * Inline marks: **bold**, *italic*, `code`, [links](https://…) and [server files](/path); headings bold, "- " items as "• ".
      * Each line reads in the direction of its first letter (TextDir). A list item follows its list (the direction of its
      * first item): an English item in an Arabic list gets a right-to-left mark, so its bullet stays on the right with the
      * others, and its own text is isolated left to right, so its full stop stays at its end. In a right-to-left line,
-     * code is isolated left to right, so `save()` keeps its brackets.
+     * code is isolated left to right, so `save()` keeps its brackets. A table row is drawn as text in the direction of the
+     * whole table, so a cell that reads the other way is isolated ([cells]).
      */
     fun inline(text: String, linkColor: androidx.compose.ui.graphics.Color): AnnotatedString = buildAnnotatedString {
         val whole = TextDir.ofMarkdown(text)
@@ -128,8 +143,10 @@ object Md {
                 append(TextDir.mark(list))
                 line = item.value + TextDir.isolate(own) + raw.substring(item.value.length) + TextDir.PDI
             }
-            // The direction the line's text reads in: its own, else its list's, else the whole text's (a line of code).
-            val rtl = (own ?: (if (item != null) listDir else whole)) == TextDir.Dir.RTL
+            val row = isRow(raw)
+            if (row) line = cells(raw, whole)
+            // The direction the line's text reads in: its own, else its list's, else the whole text's (a line of code, a table row).
+            val rtl = (if (row) whole else own ?: (if (item != null) listDir else whole)) == TextDir.Dir.RTL
             val ltrCode = { c: String -> if (rtl) "\u2066$c\u2069" else c }
             val heading = Regex("^(#{1,6})\\s+").find(line)
             if (heading != null) line = line.substring(heading.value.length)
